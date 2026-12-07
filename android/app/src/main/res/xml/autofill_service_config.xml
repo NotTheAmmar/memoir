@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Autofill service configuration for Memoir.
+
+    Declares that Memoir supports autofill for all web domains and package names.
+    Individual container URL matching is handled in AutofillHandler.
+-->
+<autofill-service
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.keevault.flutter_autofill_service.AutofillSettingsActivity" />

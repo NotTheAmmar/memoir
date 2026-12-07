@@ -32,6 +32,11 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/android/build/
+/artifacts/data/
+/artifacts/scratch/
+/artifacts/APKs/
+*.apk
 
 # Symbolication related
 app.*.symbols

@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_autofill_service/flutter_autofill_service.dart';
+import 'package:memoir/app/theme.dart';
+import 'package:memoir/controllers/autofill_handler.dart';
+import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/sheets/pick_credential.dart';
+import 'package:memoir/views/sheets/save_credential.dart';
+
+/// Represents the current UI state of the cached [AutofillActivity] engine.
+sealed class AutofillOverlayState {
+  const AutofillOverlayState();
+}
+
+/// Headless / idle state used while `/autofill` runs or between requests.
+final class AutofillIdleState extends AutofillOverlayState {
+  const AutofillIdleState();
+}
+
+/// Interactive credential picker state (`/autofill_select`).
+final class AutofillPickState extends AutofillOverlayState {
+  final int requestId;
+  final AutofillMetadata? metadata;
+
+  const AutofillPickState({required this.requestId, this.metadata});
+}
+
+/// Credential save prompt state (`/autofill_save`).
+final class AutofillSaveState extends AutofillOverlayState {
+  final int requestId;
+  final AutofillMetadata metadata;
+
+  const AutofillSaveState({required this.requestId, required this.metadata});
+}
+
+/// Single root app mounted on the cached autofill [FlutterEngine].
+///
+/// Renders [SizedBox.shrink] in [AutofillIdleState] so headless `/autofill`
+/// incurs no UI build cost, and displays [PickCredentialSheet] or
+/// [SaveCredentialSheet] over a transparent backdrop when requested.
+class AutofillCoordinatorApp extends StatelessWidget {
+  final ValueNotifier<AutofillOverlayState> stateNotifier;
+
+  const AutofillCoordinatorApp({super.key, required this.stateNotifier});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<AutofillOverlayState>(
+      valueListenable: stateNotifier,
+      builder: (_, state, __) {
+        if (state is AutofillIdleState) {
+          return const SizedBox.shrink();
+        }
+
+        return MaterialApp(
+          title: 'Memoir Autofill',
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: UserPreferences.themeMode,
+          home: _AutofillOverlayScreen(
+            key: ValueKey(
+              state is AutofillPickState
+                  ? 'pick-${state.requestId}'
+                  : 'save-${(state as AutofillSaveState).requestId}',
+            ),
+            overlayState: state,
+            onResetIdle: () => stateNotifier.value = const AutofillIdleState(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AutofillOverlayScreen extends StatefulWidget {
+  final AutofillOverlayState overlayState;
+  final VoidCallback onResetIdle;
+
+  const _AutofillOverlayScreen({
+    super.key,
+    required this.overlayState,
+    required this.onResetIdle,
+  });
+
+  @override
+  State<_AutofillOverlayScreen> createState() => _AutofillOverlayScreenState();
+}
+
+class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _presentSheet());
+  }
+
+  void _presentSheet() {
+    if (!mounted) return;
+
+    switch (widget.overlayState) {
+      case AutofillIdleState():
+        return;
+      case AutofillPickState(:final metadata):
+        final String currentSite = AutofillHandler.extractPrimaryTarget(metadata);
+        showModalBottomSheet<PwDataset>(
+          context: context,
+          isScrollControlled: true,
+          isDismissible: true,
+          enableDrag: true,
+          builder: (_) => PickCredentialSheet(currentSite: currentSite),
+        ).then((dataset) async {
+          widget.onResetIdle();
+          if (dataset != null) {
+            await AutofillHandler.fillSingleDataset(dataset);
+          } else {
+            await AutofillHandler.cancelOrFinish();
+          }
+        });
+      case AutofillSaveState(:final metadata):
+        final String url = AutofillHandler.extractPrimaryTarget(metadata);
+        showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          isDismissible: true,
+          enableDrag: true,
+          builder: (_) => SaveCredentialSheet(
+            initialUsername: metadata.saveInfo?.username ?? '',
+            initialEmail: metadata.saveInfo?.email ?? '',
+            initialPhone: metadata.saveInfo?.phone ?? '',
+            initialPassword: metadata.saveInfo?.password ?? '',
+            initialUrl: url,
+          ),
+        ).then((_) async {
+          widget.onResetIdle();
+          await AutofillHandler.onSaveComplete();
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(backgroundColor: Colors.transparent);
+  }
+}

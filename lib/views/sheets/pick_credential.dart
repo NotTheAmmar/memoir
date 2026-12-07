@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_autofill_service/flutter_autofill_service.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:gap/gap.dart';
+import 'package:memoir/controllers/autofill_handler.dart';
+import 'package:memoir/controllers/database.dart';
+import 'package:memoir/extensions.dart';
+import 'package:memoir/models/container.dart' as my;
+import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/favicon_widget.dart';
+
+/// Bottom sheet for manually selecting a credential when autofill's
+/// automatic matching doesn't show the desired account.
+///
+/// Shows a searchable list of all containers (matching name, username, URL,
+/// and linked sites). Optionally links [currentSite] to the chosen container
+/// so it appears automatically in future autofill prompts.
+class PickCredentialSheet extends StatefulWidget {
+  /// Optional domain or package name of the requesting app/website
+  final String currentSite;
+
+  const PickCredentialSheet({super.key, this.currentSite = ''});
+
+  @override
+  State<PickCredentialSheet> createState() => _PickCredentialSheetState();
+}
+
+class _PickCredentialSheetState extends State<PickCredentialSheet> {
+  /// All containers loaded from the vault
+  List<my.Container> _allContainers = [];
+
+  /// Currently displayed (filtered) containers
+  List<my.Container> _filteredContainers = [];
+
+  /// Search query controller
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  /// Focus node for the search field
+  final FocusNode _searchFocus = FocusNode();
+
+  /// Whether the vault is still loading
+  bool _loading = true;
+
+  /// Whether the vault hasn't been initialized with a master password yet
+  bool _vaultNotSetup = false;
+
+  /// Whether to also link [widget.currentSite] to the selected container
+  bool _linkToCurrentSite = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _searchCtrl.addListener(_onSearch);
+
+    if (UserPreferences.aesKey.isEmpty) {
+      _vaultNotSetup = true;
+      _loading = false;
+      return;
+    }
+
+    SQLite.getContainers().then((containers) {
+      if (!mounted) return;
+      setState(() {
+        _allContainers = containers;
+        _filteredContainers = containers;
+        _loading = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.removeListener(_onSearch);
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  /// Filters containers based on the search query (including linked sites)
+  void _onSearch() {
+    final String query = _searchCtrl.text.toLowerCase();
+
+    setState(() {
+      if (query.isEmpty) {
+        _filteredContainers = _allContainers;
+      } else {
+        _filteredContainers = _allContainers.where((c) {
+          return c.name.toLowerCase().contains(query) ||
+              c.username.toLowerCase().contains(query) ||
+              c.email.toLowerCase().contains(query) ||
+              c.phone.toLowerCase().contains(query) ||
+              c.url.toLowerCase().contains(query) ||
+              c.linkedSites.any((s) => s.toLowerCase().contains(query));
+        }).toList();
+      }
+    });
+  }
+
+  /// Optionally links the current site and returns the selected [PwDataset]
+  Future<void> _selectContainer(my.Container container) async {
+    if (_linkToCurrentSite && widget.currentSite.isNotEmpty) {
+      await SQLite.addLinkedSite(container.id, widget.currentSite);
+    }
+    if (!mounted) return;
+    final PwDataset dataset = AutofillHandler.containerToDataset(container);
+    context.navigator.pop(dataset);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Sheet(
+      children: [
+        // ── Header ───────────────────────────────────────────
+        Center(
+          child: Text("Choose Credential", style: context.textTheme.titleSmall),
+        ),
+        const Gap(16),
+
+        if (_vaultNotSetup) ...[
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              "Open Memoir and set up your Master Password first.",
+              style: context.textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ] else ...[
+          // ── Search ─────────────────────────────────────────
+          SearchBar(
+            controller: _searchCtrl,
+            focusNode: _searchFocus,
+            hintText: "Search name, username, or site...",
+            leading: const FaIcon(FontAwesomeIcons.magnifyingGlass),
+            onTapOutside: (_) => _searchFocus.unfocus(),
+            trailing: [
+              if (_searchCtrl.text.isNotEmpty)
+                IconButton(
+                  tooltip: "Clear",
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    _searchFocus.requestFocus();
+                  },
+                  icon: const FaIcon(FontAwesomeIcons.xmark),
+                ),
+            ],
+          ),
+
+          if (widget.currentSite.isNotEmpty) ...[
+            const Gap(8),
+            SwitchListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              value: _linkToCurrentSite,
+              onChanged: (val) => setState(() => _linkToCurrentSite = val),
+              title: Text(
+                "Link to ${widget.currentSite}",
+                style: context.textTheme.bodyMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                "Remember this site under the chosen account",
+                style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+              ),
+            ),
+          ],
+          const Gap(8),
+
+          // ── Container List ─────────────────────────────────
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            )
+          else if (_filteredContainers.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                "No credentials found",
+                style: context.textTheme.bodyMedium,
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _filteredContainers.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                final my.Container c = _filteredContainers[index];
+                final String primaryId = c.username.isNotEmpty
+                    ? c.username
+                    : (c.email.isNotEmpty ? c.email : c.phone);
+                return ListTile(
+                  leading: FaviconWidget(faviconUrl: c.faviconUrl, size: 24),
+                  title: Text(c.name),
+                  subtitle: primaryId.isNotEmpty
+                      ? Text(
+                          primaryId,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null,
+                  onTap: () => _selectContainer(c),
+                );
+              },
+            ),
+        ],
+
+        const Gap(8),
+      ],
+    );
+  }
+}

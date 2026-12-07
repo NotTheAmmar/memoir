@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Prevents ProGuard/R8 from stripping the autofill service resources.
+    Required to ensure autofill_service_config.xml and manifest-referenced
+    drawables are retained in release builds.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/autofill_service_config,@drawable/ic_memoir_lock,@drawable/ic_memoir_pick" />
