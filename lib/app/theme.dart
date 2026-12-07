@@ -29,7 +29,7 @@ final ColorScheme _darkScheme = ColorScheme.fromSeed(
 );
 
 /// Common Theme for Both [lightTheme] and [darkTheme]
-final CardTheme _cardTheme = CardTheme(
+final CardThemeData _cardTheme = CardThemeData(
   elevation: 10,
   margin: const EdgeInsets.all(5),
   shape: _border,

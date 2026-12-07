@@ -1,16 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:memoir/app/app.dart';
-import 'package:memoir/classes/database.dart';
-import 'package:memoir/classes/local_authenticator.dart';
-import 'package:memoir/classes/user_preferences.dart';
-import 'package:memoir/screens/error.dart';
+import 'package:memoir/app/autofill_coordinator_app.dart';
+import 'package:memoir/controllers/autofill_handler.dart';
+import 'package:memoir/controllers/database.dart';
+import 'package:memoir/services/local_authenticator.dart';
+import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/screens/error.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:secure_app_switcher/secure_app_switcher.dart';
 
-/// Entry Point of the Application
+const MethodChannel _autofillHostChannel =
+    MethodChannel('com.vaultasic.memoir/autofill_host');
+
+/// Entry Point of the Application (normal launch via MainActivity)
 ///
-/// Performs initialization takes before launching the app
+/// Performs initialization tasks before launching the main vault UI.
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -22,33 +31,115 @@ void main() {
     dotenv.load(),
     SQLite.initDatabase(),
     UserPreferences.initializeStorage(),
-    LocalAuthenticator.initialize()
+    LocalAuthenticator.initialize(),
   ]).then((_) {
     SecureAppSwitcher.on();
-
+    AutofillHandler.initialize();
     runApp(const App());
   });
 }
 
-/// Checks and requests the Storage Permission required for Export and Import of Containers
+/// Dedicated Dart entry point for the cached [AutofillActivity] engine.
 ///
-/// Returns `false` if permission is not granted or missing
+/// Initializes storage once, mounts [AutofillCoordinatorApp], processes the
+/// initial intent, and handles subsequent intents via [_autofillHostChannel]
+/// without cold-starting the engine again.
+@pragma('vm:entry-point')
+Future<void> autofillEntryPoint() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final ValueNotifier<AutofillOverlayState> stateNotifier = ValueNotifier(
+    const AutofillIdleState(),
+  );
+  int requestCounter = 0;
+
+  Future<void> processCurrentIntent() async {
+    try {
+      final bool isAutomatic = await AutofillHandler.fillRequestedAutomatic;
+      if (isAutomatic) {
+        stateNotifier.value = const AutofillIdleState();
+        await AutofillHandler.handleCurrentFillRequest();
+        return;
+      }
+
+      final bool isInteractive = await AutofillHandler.fillRequestedInteractive;
+      final AutofillMetadata? metadata = await AutofillHandler.getMetadata();
+
+      if (isInteractive) {
+        stateNotifier.value = AutofillPickState(
+          requestId: ++requestCounter,
+          metadata: metadata,
+        );
+        return;
+      }
+
+      if (metadata?.saveInfo != null) {
+        stateNotifier.value = AutofillSaveState(
+          requestId: ++requestCounter,
+          metadata: metadata!,
+        );
+        return;
+      }
+
+      stateNotifier.value = const AutofillIdleState();
+      await AutofillHandler.cancelOrFinish();
+    } catch (_) {
+      stateNotifier.value = const AutofillIdleState();
+      await AutofillHandler.cancelOrFinish();
+    }
+  }
+
+  try {
+    await Future.wait([
+      dotenv.load(),
+      SQLite.initDatabase(),
+      UserPreferences.initializeStorage(),
+    ]);
+
+    runApp(AutofillCoordinatorApp(stateNotifier: stateNotifier));
+
+    _autofillHostChannel.setMethodCallHandler((call) async {
+      if (call.method == 'processAutofillIntent') {
+        await processCurrentIntent();
+      }
+    });
+    await _autofillHostChannel.invokeMethod<void>('markReady');
+
+    await processCurrentIntent();
+  } catch (_) {
+    await AutofillHandler.cancelOrFinish();
+  }
+}
+
+/// Checks and requests the Storage Permission required for Export and Import of Containers.
+///
+/// On Android 11+ (API 30+), `MANAGE_EXTERNAL_STORAGE` is required to read and
+/// write files in shared `Documents/Memoir`, while legacy `Permission.storage`
+/// is deprecated and silently denied on Android 13+ (`targetSdk >= 33`). On
+/// Android 10 (API 29), `manageExternalStorage` reports `restricted`, so this
+/// falls back to requesting `Permission.storage`.
+///
+/// Returns `false` if permission is not granted or missing.
 Future<bool> checkPermissions() async {
-  final bool storage = await Permission.storage.isGranted;
-
-  if (!storage) {
+  if (!Platform.isAndroid) {
     final PermissionStatus status = await Permission.storage.request();
-
-    if (!status.isGranted) return false;
+    return status.isGranted;
   }
 
-  final bool externalStorage = await Permission.manageExternalStorage.isGranted;
-  if (!externalStorage) {
-    final PermissionStatus status =
-        await Permission.manageExternalStorage.request();
+  final PermissionStatus manageStatus =
+      await Permission.manageExternalStorage.status;
+  if (manageStatus.isGranted) return true;
 
-    if (!status.isGranted) return false;
+  // On Android 10 (API 29), MANAGE_EXTERNAL_STORAGE is unavailable and reports
+  // `restricted`, so fall back to legacy storage permissions.
+  if (manageStatus.isRestricted) {
+    final bool storageGranted = await Permission.storage.isGranted;
+    if (storageGranted) return true;
+    final PermissionStatus status = await Permission.storage.request();
+    return status.isGranted;
   }
 
-  return true;
+  final PermissionStatus status =
+      await Permission.manageExternalStorage.request();
+  return status.isGranted;
 }

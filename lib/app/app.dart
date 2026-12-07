@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:memoir/app/theme.dart';
-import 'package:memoir/classes/routes.dart';
-import 'package:memoir/classes/user_preferences.dart';
-import 'package:memoir/screens/qr_scanner.dart';
-import 'package:memoir/screens/settings/appearance.dart';
-import 'package:memoir/screens/settings/backup_restore.dart';
-import 'package:memoir/screens/settings/developer.dart';
-import 'package:memoir/screens/settings/password_generation.dart';
-import 'package:memoir/screens/settings/security.dart';
-import 'package:memoir/screens/vault/vault.dart';
-import 'package:memoir/screens/authentication.dart';
-import 'package:memoir/screens/settings/settings.dart';
-import 'package:memoir/screens/setup.dart';
-import 'package:memoir/screens/splash_screen.dart';
+import 'package:memoir/models/routes.dart';
+import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/screens/qr_scanner.dart';
+import 'package:memoir/views/screens/settings/appearance.dart';
+import 'package:memoir/views/screens/settings/autofill_settings.dart';
+import 'package:memoir/views/screens/settings/backup_restore.dart';
+import 'package:memoir/views/screens/settings/developer.dart';
+import 'package:memoir/views/screens/settings/password_generation.dart';
+import 'package:memoir/views/screens/settings/security.dart';
+import 'package:memoir/views/screens/vault/vault.dart';
+import 'package:memoir/views/screens/authentication.dart';
+import 'package:memoir/views/screens/settings/settings.dart';
+import 'package:memoir/views/screens/password_setup.dart';
+import 'package:memoir/views/screens/setup.dart';
+import 'package:memoir/views/screens/splash_screen.dart';
 import 'package:secure_app_switcher/secure_app_switcher.dart';
 
 /// Base [MaterialApp] Class
@@ -36,6 +38,7 @@ class App extends StatelessWidget {
           routes: {
             Routes.splashScreen: (_) => const SplashScreen(),
             Routes.setup: (_) => const SetupPage(),
+            Routes.passwordSetup: (_) => const PasswordSetupPage(),
             Routes.authentication: (_) => const AuthenticationPage(),
             Routes.vault: (_) {
               return const SecureAppSwitcherPage(child: VaultPage());
@@ -50,6 +53,7 @@ class App extends StatelessWidget {
             },
             Routes.backupRestoreSettings: (_) => const BackupRestoreSettings(),
             Routes.developerSettings: (_) => const DeveloperSettings(),
+            Routes.autofillSettings: (_) => const AutofillSettings(),
             Routes.qrScanner: (_) => const QRScannerPage(),
           },
         );

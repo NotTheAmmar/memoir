@@ -10,6 +10,32 @@ subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
 subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            project.android {
+                if (namespace == null) {
+                    namespace project.group
+                }
+                if (project.name != 'app') {
+                    def sdk = project.android.compileSdkVersion
+                    if (sdk == null || (sdk.startsWith('android-') && sdk.substring(8).toInteger() < 34)) {
+                        compileSdk = 34
+                    }
+                }
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_21
+                    targetCompatibility JavaVersion.VERSION_21
+                }
+            }
+        }
+        if (project.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
+            project.android.kotlinOptions {
+                jvmTarget = '21'
+            }
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 
