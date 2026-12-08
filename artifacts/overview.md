@@ -2,7 +2,7 @@
 
 Memoir is a personal, offline-first password manager for **Android** built with Flutter (Dart >= 3.4.1). It stores credentials locally in an AES-encrypted SQLite database protected by a master password and optional device biometrics, and integrates with Android's system Autofill Framework.
 
-## Current State (Branch `3.0.0`)
+## Current State (`v3.0.0` shipped; active dev branch `3.5.0`)
 
 - **Core Vault:** Master-password setup + first-time random password defaults onboarding (`PasswordSetupPage`), biometric/device-lock authentication (`local_auth`), CRUD for password containers, password strength/random generator, RSA + AES encrypted `.bin` backup & restore, and task-switcher privacy blur (`secure_app_switcher`).
 - **Android Autofill:** Integrated via a vendored and patched local copy of `flutter_autofill_service` (`packages/flutter_autofill_service`). Supports:
