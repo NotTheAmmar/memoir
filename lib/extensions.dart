@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Defines short version of commonly accessed data using [BuildContext]
 extension ContextExtensions on BuildContext {

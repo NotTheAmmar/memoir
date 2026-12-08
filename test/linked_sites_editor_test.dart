@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,8 +30,8 @@ void main() {
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
-    dotenv.testLoad(
-      fileInput: 'SHARED_PREFERENCES_ENCRYPTION_KEY=1234567890123456',
+    dotenv.loadFromString(
+      envString: 'SHARED_PREFERENCES_ENCRYPTION_KEY=1234567890123456',
     );
     await UserPreferences.initializeStorage();
   });

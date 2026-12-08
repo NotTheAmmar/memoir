@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
@@ -19,7 +19,7 @@ class SecuritySettings extends StatefulWidget {
 
 class _SecuritySettingsState extends State<SecuritySettings> {
   /// To Control App Lock Tile Expansion
-  final ExpansionTileController _ctrl = ExpansionTileController();
+  final ExpansibleController _ctrl = ExpansibleController();
 
   /// Updates App Lock preference through [Switch] and expands or collapses the tile based on new value
   ///
@@ -52,6 +52,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     );
 
     result.then((_) {
+      if (!mounted) return;
       context.messenger.showSnackBar(const SnackBar(
         duration: Duration(seconds: 2),
         showCloseIcon: true,

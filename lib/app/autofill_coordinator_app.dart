@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
@@ -46,7 +46,7 @@ class AutofillCoordinatorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AutofillOverlayState>(
       valueListenable: stateNotifier,
-      builder: (_, state, __) {
+      builder: (_, state, _) {
         if (state is AutofillIdleState) {
           return const SizedBox.shrink();
         }

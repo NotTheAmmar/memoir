@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
@@ -31,7 +31,7 @@ class ConfirmActionSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Sheet(
       children: [
-        ButtonBar(
+        OverflowBar(
           alignment: MainAxisAlignment.spaceAround,
           children: [
             TextButton(

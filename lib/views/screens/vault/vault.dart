@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_exit_app/flutter_exit_app.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:memoir/models/assets.dart';
@@ -126,7 +126,7 @@ class _VaultPageState extends State<VaultPage> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: _onPopInvoked,
+      onPopInvokedWithResult: (didPop, _) => _onPopInvoked(didPop),
       child: Scaffold(
         appBar: AppBar(
           leading: Hero(

@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Displays a site's favicon as a small icon
@@ -55,12 +55,12 @@ class FaviconWidget extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
-      errorWidget: (_, __, ___) => FaIcon(
+      errorWidget: (_, _, _) => FaIcon(
         FontAwesomeIcons.globe,
         size: size,
         color: Theme.of(context).colorScheme.outline,
       ),
-      placeholder: (_, __) => SizedBox(
+      placeholder: (_, _) => SizedBox(
         width: size,
         height: size,
         child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.outline),

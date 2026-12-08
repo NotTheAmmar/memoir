@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:installed_apps/app_info.dart';
 import 'package:installed_apps/installed_apps.dart';
 
 /// In-memory cache for user-installed Android apps used by [AppPickerSheet],
@@ -194,7 +193,7 @@ abstract final class InstalledAppsCache {
 
   static Future<AppInfo?> _resolveSingleApp(String raw, String key) async {
     try {
-      final AppInfo? direct = await InstalledApps.getAppInfo(raw, null);
+      final AppInfo? direct = await InstalledApps.getAppInfo(raw);
       if (direct != null) {
         _perPackageCache[key] = direct;
         return direct;
@@ -261,8 +260,8 @@ abstract final class InstalledAppsCache {
 
   static Future<List<AppInfo>> _fetchApps({required bool withIcon}) async {
     final List<AppInfo> apps = await InstalledApps.getInstalledApps(
-      true,
-      withIcon,
+      excludeSystemApps: true,
+      withIcon: withIcon,
     );
     apps.sort(
       (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),

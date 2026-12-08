@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:installed_apps/app_info.dart';
@@ -134,7 +134,7 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
       cacheWidth: 96,
       cacheHeight: 96,
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) =>
+      errorBuilder: (_, _, _) =>
           const FaIcon(FontAwesomeIcons.cube, size: 24),
     );
   }
@@ -214,7 +214,7 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: _filteredApps.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (_, index) {
                             final AppInfo app = _filteredApps[index];
                             return ListTile(

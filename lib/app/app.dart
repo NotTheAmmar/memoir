@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memoir/app/theme.dart';
 import 'package:memoir/models/routes.dart';
 import 'package:memoir/services/user_preferences.dart';
@@ -27,7 +27,7 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: UserPreferences.themeNotifier,
-      builder: (_, __) {
+      builder: (_, _) {
         return MaterialApp(
           title: 'Memoir',
           theme: lightTheme,

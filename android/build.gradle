@@ -18,8 +18,13 @@ subprojects {
                 }
                 if (project.name != 'app') {
                     def sdk = project.android.compileSdkVersion
-                    if (sdk == null || (sdk.startsWith('android-') && sdk.substring(8).toInteger() < 34)) {
+                    if (sdk == null) {
                         compileSdk = 34
+                    } else if (sdk.startsWith('android-')) {
+                        def majorVersion = sdk.substring(8).split('\\.')[0].toInteger()
+                        if (majorVersion < 34) {
+                            compileSdk = 34
+                        }
                     }
                 }
                 compileOptions {
@@ -29,8 +34,12 @@ subprojects {
             }
         }
         if (project.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
-            project.android.kotlinOptions {
-                jvmTarget = '21'
+            project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->
+                if (task.hasProperty('compilerOptions')) {
+                    task.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+                } else {
+                    task.kotlinOptions.jvmTarget = '21'
+                }
             }
         }
     }

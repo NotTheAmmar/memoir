@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Custom implementation of [ExpansionTile]
@@ -89,7 +89,7 @@ class _ExpansionListTileState extends State<ExpansionListTile>
         ),
         SizeTransition(
           sizeFactor: _animation,
-          axisAlignment: 1.0,
+          alignment: Alignment.bottomCenter,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             child: Column(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/screens/settings/widgets/expansion_list_tile.dart';
 

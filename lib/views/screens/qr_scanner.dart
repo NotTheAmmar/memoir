@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:memoir/extensions.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
@@ -37,6 +37,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
     setState(() => _controller = controller);
 
     _controller?.scannedDataStream.first.then((data) {
+      if (!mounted) return;
       context.navigator.pop(data.code);
     });
   }
@@ -75,14 +76,15 @@ class _QRScannerPageState extends State<QRScannerPage> {
               borderRadius: 20,
               borderWidth: 5,
               cutOutSize: 300,
-              overlayColor: context.colorScheme.surface.withOpacity(0.75),
+              overlayColor:
+                  context.colorScheme.surface.withValues(alpha: 0.75),
             ),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 150),
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: ButtonBar(
+              child: OverflowBar(
                 alignment: MainAxisAlignment.spaceAround,
                 children: [
                   IconButton(

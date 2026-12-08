@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:installed_apps/app_info.dart';
 import 'package:memoir/extensions.dart';
@@ -75,7 +75,7 @@ class _AppIconWidgetState extends State<AppIconWidget> {
         cacheWidth: cachePx,
         cacheHeight: cachePx,
         gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => FaIcon(
+        errorBuilder: (_, _, _) => FaIcon(
           FontAwesomeIcons.android,
           size: widget.size,
           color: Theme.of(context).colorScheme.primary,

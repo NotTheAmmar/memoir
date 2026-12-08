@@ -59,4 +59,4 @@
 - Remove RSA keypair generation/prompts and legacy RSA `.bin` export/import once users have migrated via `v3.5.0`.
 
 ### 5. Build & Tooling Maintenance
-- Upgrade AGP to >= 9.3.1, Kotlin to >= 2.4.20, and migrate to Built-in Kotlin once all plugins support it.
+- Migrate `:app` and local plugins to Built-in Kotlin once third-party plugins (`android_path_provider`, `cryptography_flutter`, `flutter_exit_app`, `qr_code_scanner`, `secure_app_switcher`) support it.

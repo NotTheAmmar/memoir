@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:android_path_provider/android_path_provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/controllers/database.dart';
@@ -227,14 +227,14 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
     }
 
     final String directory = await AndroidPathProvider.documentsPath;
-    final FilePickerResult? file = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
+    final PlatformFile? file = await FilePicker.pickFile(
       dialogTitle: "Pick Backup File",
       allowedExtensions: ['bin'],
       initialDirectory: directory,
       type: FileType.custom,
     );
-    if (file == null || !mounted) return;
+    final String? filePath = file?.path;
+    if (filePath == null || !mounted) return;
 
     if (UserPreferences.promptPrivateKey) {
       final String? privateKey = await showModalBottomSheet<String>(
@@ -245,9 +245,9 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
         builder: (_) => const PrivateKeySheet(),
       );
       if (!mounted) return;
-      await _importContainers(file.paths.first!, privateKey: privateKey);
+      await _importContainers(filePath, privateKey: privateKey);
     } else {
-      await _importContainers(file.paths.first!);
+      await _importContainers(filePath);
     }
   }
 
@@ -293,58 +293,60 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
             subtitle:
                 "Use an existing backup file to restore Containers from device",
             children: [
-              RadioListTile<(bool, bool)>(
-                contentPadding: const EdgeInsets.all(10),
-                controlAffinity: ListTileControlAffinity.trailing,
-                enableFeedback: true,
-                value: (false, false),
+              RadioGroup<(bool, bool)>(
                 groupValue: _radioGroupValue,
                 onChanged: _onRadioButtonSelected,
-                title: Text(
-                  "Keep existing Passwords",
-                  style: context.textTheme.bodyLarge,
-                ),
-                subtitle: Text(
-                  "Keep already existing passwords for duplicate containers",
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-              ),
-              RadioListTile<(bool, bool)>(
-                contentPadding: const EdgeInsets.all(10),
-                controlAffinity: ListTileControlAffinity.trailing,
-                enableFeedback: true,
-                value: (false, true),
-                groupValue: _radioGroupValue,
-                onChanged: _onRadioButtonSelected,
-                title: Text(
-                  "Keep New Password",
-                  style: context.textTheme.bodyLarge,
-                ),
-                subtitle: Text(
-                  "Override the existing passwords with the new passwords for duplicate containers",
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-              ),
-              RadioListTile<(bool, bool)>(
-                contentPadding: const EdgeInsets.all(10),
-                controlAffinity: ListTileControlAffinity.trailing,
-                enableFeedback: true,
-                value: (true, false),
-                groupValue: _radioGroupValue,
-                onChanged: _onRadioButtonSelected,
-                title: Text(
-                  "Always Ask",
-                  style: context.textTheme.bodyLarge,
-                ),
-                subtitle: Text(
-                  "Always ask whether to keep the existing or new password for each duplicate container",
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
+                child: Column(
+                  children: [
+                    RadioListTile<(bool, bool)>(
+                      contentPadding: const EdgeInsets.all(10),
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      enableFeedback: true,
+                      value: (false, false),
+                      title: Text(
+                        "Keep existing Passwords",
+                        style: context.textTheme.bodyLarge,
+                      ),
+                      subtitle: Text(
+                        "Keep already existing passwords for duplicate containers",
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                    RadioListTile<(bool, bool)>(
+                      contentPadding: const EdgeInsets.all(10),
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      enableFeedback: true,
+                      value: (false, true),
+                      title: Text(
+                        "Keep New Password",
+                        style: context.textTheme.bodyLarge,
+                      ),
+                      subtitle: Text(
+                        "Override the existing passwords with the new passwords for duplicate containers",
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                    RadioListTile<(bool, bool)>(
+                      contentPadding: const EdgeInsets.all(10),
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      enableFeedback: true,
+                      value: (true, false),
+                      title: Text(
+                        "Always Ask",
+                        style: context.textTheme.bodyLarge,
+                      ),
+                      subtitle: Text(
+                        "Always ask whether to keep the existing or new password for each duplicate container",
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

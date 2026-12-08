@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_exit_app/flutter_exit_app.dart';
 import 'package:memoir/models/assets.dart';
 import 'package:memoir/services/local_authenticator.dart';
@@ -49,6 +49,7 @@ class _SplashScreenState extends State<SplashScreen> {
       if (value) {
         _navigateToNextPage();
       } else {
+        if (!mounted) return;
         showModalBottomSheet<bool>(
           elevation: 10,
           enableDrag: false,

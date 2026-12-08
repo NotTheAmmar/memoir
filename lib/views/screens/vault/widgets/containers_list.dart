@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:memoir/models/container.dart' as my;
@@ -36,7 +36,7 @@ class ContainerList extends StatelessWidget {
       if (updated != null) {
         refreshList();
 
-        if (updated) {
+        if (updated && context.mounted) {
           context.messenger.showSnackBar(const SnackBar(
             duration: Duration(seconds: 2),
             showCloseIcon: true,
@@ -54,6 +54,7 @@ class ContainerList extends StatelessWidget {
     );
 
     result.then((_) {
+      if (!context.mounted) return;
       context.messenger.showSnackBar(const SnackBar(
         duration: Duration(seconds: 3),
         showCloseIcon: true,
@@ -124,7 +125,7 @@ class ContainerList extends StatelessWidget {
           ),
         );
       },
-      separatorBuilder: (_, __) => const Divider(),
+      separatorBuilder: (_, _) => const Divider(),
     );
   }
 }

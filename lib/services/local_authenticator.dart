@@ -22,17 +22,21 @@ abstract final class LocalAuthenticator {
       final List biometrics = await _authentication.getAvailableBiometrics();
 
       hasFingerprint = biometrics.contains(BiometricType.strong);
+    } else {
+      hasFingerprint = false;
     }
   }
 
   /// Prompts the user to authenticate based on their preference i.e. fingerprint or not
-  static Future<bool> authenticate() {
-    return _authentication.authenticate(
-      localizedReason: "Unlock",
-      options: AuthenticationOptions(
-        stickyAuth: true,
+  static Future<bool> authenticate() async {
+    try {
+      return await _authentication.authenticate(
+        localizedReason: "Unlock",
         biometricOnly: UserPreferences.fingerprintOnly,
-      ),
-    );
+        persistAcrossBackgrounding: true,
+      );
+    } on LocalAuthException {
+      return false;
+    }
   }
 }

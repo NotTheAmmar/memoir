@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
@@ -17,6 +17,7 @@ class PublicKeyScannerSheet extends StatelessWidget {
   /// Pushes [QRScannerPage] onto screen and Pops the received key 
   void _scanFromQRCode(BuildContext context) {
     context.navigator.pushNamed(Routes.qrScanner).then((value) {
+      if (!context.mounted) return;
       context.navigator.pop(value);
     });
   }
