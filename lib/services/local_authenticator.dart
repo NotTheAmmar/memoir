@@ -35,7 +35,7 @@ abstract final class LocalAuthenticator {
         biometricOnly: UserPreferences.fingerprintOnly,
         persistAcrossBackgrounding: true,
       );
-    } on LocalAuthException {
+    } on Exception {
       return false;
     }
   }

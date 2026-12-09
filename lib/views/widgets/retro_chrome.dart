@@ -24,6 +24,18 @@ class _RetroBackdropState extends State<RetroBackdrop>
     duration: const Duration(seconds: 16),
   );
 
+  @override
+  void initState() {
+    super.initState();
+    UserPreferences.themeNotifier.addListener(_handlePrefsChange);
+  }
+
+  void _handlePrefsChange() {
+    if (!mounted) return;
+    _syncAnimation(context);
+    setState(() {});
+  }
+
   bool _shouldAnimate(BuildContext context, MemoirBackgroundEffect effect) {
     return effect != MemoirBackgroundEffect.none &&
         UserPreferences.animateBackground &&
@@ -31,6 +43,7 @@ class _RetroBackdropState extends State<RetroBackdrop>
   }
 
   void _syncAnimation(BuildContext context) {
+    if (!mounted) return;
     final MemoirBackgroundEffect effect =
         widget.effectOverride ?? UserPreferences.backgroundEffect;
     if (_shouldAnimate(context, effect)) {
@@ -56,6 +69,7 @@ class _RetroBackdropState extends State<RetroBackdrop>
 
   @override
   void dispose() {
+    UserPreferences.themeNotifier.removeListener(_handlePrefsChange);
     _controller.dispose();
     super.dispose();
   }
@@ -64,7 +78,6 @@ class _RetroBackdropState extends State<RetroBackdrop>
   Widget build(BuildContext context) {
     final MemoirBackgroundEffect effect =
         widget.effectOverride ?? UserPreferences.backgroundEffect;
-    _syncAnimation(context);
 
     if (effect == MemoirBackgroundEffect.none) {
       return widget.child;
@@ -115,6 +128,8 @@ class _RetroPatternPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (!size.width.isFinite || !size.height.isFinite || size.isEmpty) return;
+
     final Paint paint =
         Paint()
           ..color = color
@@ -248,6 +263,8 @@ class _MemoirLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (!size.width.isFinite || !size.height.isFinite || size.isEmpty) return;
+
     final double w = size.width;
     final Offset center = Offset(w / 2, w / 2);
 

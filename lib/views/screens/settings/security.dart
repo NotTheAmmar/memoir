@@ -28,11 +28,12 @@ class _SecuritySettingsState extends State<SecuritySettings> {
   /// It authenticates first before enabling app lock
   void _toggleAppLock(bool value) async {
     if (value) {
-      bool result = await LocalAuthenticator.authenticate();
+      final bool result = await LocalAuthenticator.authenticate();
 
-      if (!result) return;
+      if (!result || !mounted) return;
     }
 
+    if (!mounted) return;
     setState(() => UserPreferences.appLock = value);
 
     if (_ctrl.isExpanded) {

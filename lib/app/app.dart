@@ -50,23 +50,20 @@ class App extends StatelessWidget {
 
     return PageRouteBuilder(
       settings: settings,
-      transitionDuration: Duration(milliseconds: fadeOnly ? 320 : 220),
+      transitionDuration: Duration(milliseconds: fadeOnly ? 300 : 220),
       reverseTransitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (_, _, _) => page,
       transitionsBuilder: (_, animation, _, child) {
-        final CurvedAnimation curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
+        final Animation<double> eased = animation.drive(
+          CurveTween(curve: Curves.easeOutCubic),
         );
-        final Widget faded = FadeTransition(opacity: curved, child: child);
+        final Widget faded = FadeTransition(opacity: eased, child: child);
         if (fadeOnly) return faded;
 
         return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0.04, 0),
-            end: Offset.zero,
-          ).animate(curved),
+          position: eased.drive(
+            Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero),
+          ),
           child: faded,
         );
       },

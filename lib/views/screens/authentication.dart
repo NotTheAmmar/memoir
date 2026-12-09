@@ -25,12 +25,6 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
   bool _verifying = false;
 
   @override
-  void initState() {
-    super.initState();
-    _focusNode.requestFocus();
-  }
-
-  @override
   void dispose() {
     _focusNode.dispose();
     super.dispose();
