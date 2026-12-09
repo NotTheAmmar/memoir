@@ -72,11 +72,11 @@ abstract final class StorageKey {
   /// Prompt for Private key
   static const String promptPrivateKey = "promptPrivateKey";
 
-  /// User-created custom category names
+  /// Saved user category names (seeded with default presets on first launch)
   static const String customCategories = "customCategories";
 
-  /// Built-in default category names hidden/deleted by the user
-  static const String hiddenBuiltInCategories = "hiddenBuiltInCategories";
+  /// Whether default category presets have already been seeded into [customCategories]
+  static const String categoriesSeeded = "categoriesSeeded";
 
   /// Normalized website domains / Android package names excluded from autofill prompts
   static const String autofillBlockedTargets = "autofillBlockedTargets";

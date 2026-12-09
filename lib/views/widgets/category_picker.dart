@@ -60,7 +60,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
     ctrl.dispose();
 
     if (entered == null) return;
-    final String normalized = UserPreferences.addCustomCategory(entered);
+    final String normalized = UserPreferences.addCategory(entered);
     if (normalized.isEmpty || !mounted) return;
     final List<String> updated = ContainerCategories.normalizeList([
       ...widget.selectedCategories,
@@ -118,8 +118,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
           builder: (_, setDialogState) {
             final List<String> allCategories =
                 ContainerCategories.availableCategories(
-                  builtInCategories: UserPreferences.activeBuiltInCategories,
-                  customCategories: UserPreferences.customCategories,
+                  categories: UserPreferences.categories,
                   containerCategories: widget.selectedCategories,
                 );
 
@@ -183,8 +182,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
   @override
   Widget build(BuildContext context) {
     final List<String> options = ContainerCategories.availableCategories(
-      builtInCategories: UserPreferences.activeBuiltInCategories,
-      customCategories: UserPreferences.customCategories,
+      categories: UserPreferences.categories,
       containerCategories: widget.selectedCategories,
     );
 

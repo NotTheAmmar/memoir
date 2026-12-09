@@ -65,7 +65,7 @@ void main() {
       expect(ContainerCategories.normalize('   '), isEmpty);
 
       final List<String> merged = ContainerCategories.availableCategories(
-        customCategories: ['Travel', 'dev', 'Health'],
+        categories: [...ContainerCategories.builtIn, 'Travel', 'dev', 'Health'],
         containerCategories: ['Health', 'Crypto'],
       );
       expect(merged.where((c) => c.toLowerCase() == 'dev').length, 1);
@@ -121,31 +121,30 @@ void main() {
           expect(uncategorized.category, isEmpty);
           expect(uncategorized.toJson()['category'], isEmpty);
 
-          UserPreferences.customCategories = [];
-          expect(UserPreferences.addCustomCategory('Travel'), 'Travel');
-          expect(UserPreferences.addCustomCategory('travel'), 'Travel');
-          expect(UserPreferences.addCustomCategory('Finance'), 'Finance');
-          expect(UserPreferences.customCategories, ['Travel']);
-
-          expect(UserPreferences.removeCustomCategory('travel'), isTrue);
-          expect(UserPreferences.removeCustomCategory('travel'), isFalse);
-          expect(UserPreferences.customCategories, isEmpty);
-
-          UserPreferences.hiddenBuiltInCategories = [];
-          expect(UserPreferences.removeCategory('gaming'), isTrue);
           expect(
-            UserPreferences.activeBuiltInCategories,
-            isNot(contains('Gaming')),
+            UserPreferences.categories,
+            containsAll(ContainerCategories.builtIn),
           );
+          expect(UserPreferences.addCategory('Travel'), 'Travel');
+          expect(UserPreferences.addCategory('travel'), 'Travel');
+          expect(UserPreferences.addCategory('Finance'), 'Finance');
+          expect(UserPreferences.categories, contains('Travel'));
+
+          expect(UserPreferences.removeCategory('travel'), isTrue);
+          expect(UserPreferences.removeCategory('travel'), isFalse);
+          expect(UserPreferences.categories, isNot(contains('Travel')));
+
+          expect(UserPreferences.removeCategory('gaming'), isTrue);
+          expect(UserPreferences.categories, isNot(contains('Gaming')));
           expect(
             ContainerCategories.suggestList(
               name: 'Steam',
-              allowedCategories: UserPreferences.allActiveCategories,
+              allowedCategories: UserPreferences.categories,
             ),
             isNot(contains('Gaming')),
           );
-          expect(UserPreferences.addCustomCategory('Gaming'), 'Gaming');
-          expect(UserPreferences.activeBuiltInCategories, contains('Gaming'));
+          expect(UserPreferences.addCategory('Gaming'), 'Gaming');
+          expect(UserPreferences.categories, contains('Gaming'));
         },
       );
     },
@@ -223,8 +222,7 @@ void main() {
     testWidgets(
       'Manage dialog deletes custom and built-in categories and updates selection',
       (tester) async {
-        UserPreferences.customCategories = ['Travle'];
-        UserPreferences.hiddenBuiltInCategories = [];
+        UserPreferences.categories = [...ContainerCategories.builtIn, 'Travle'];
         List<String> selected = ['Dev', 'Travle', 'Gaming'];
 
         await tester.pumpWidget(
@@ -266,8 +264,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 
-        expect(UserPreferences.customCategories, isEmpty);
-        expect(UserPreferences.hiddenBuiltInCategories, ['Gaming']);
+        expect(UserPreferences.categories, isNot(contains('Travle')));
+        expect(UserPreferences.categories, isNot(contains('Gaming')));
         expect(selected, ['Dev']);
 
         await tester.tap(find.text('Done'));

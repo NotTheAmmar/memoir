@@ -84,7 +84,7 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
       name: _nameCtrl.text,
       url: _urlCtrl.text,
       linkedSites: _linkedSites,
-      allowedCategories: UserPreferences.allActiveCategories,
+      allowedCategories: UserPreferences.categories,
     );
     if (suggested.join('|') != _categories.join('|')) {
       setState(() => _categories = suggested);

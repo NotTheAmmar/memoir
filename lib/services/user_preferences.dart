@@ -307,112 +307,61 @@ abstract final class UserPreferences extends ChangeNotifier {
     _storage.setBool(StorageKey.promptPrivateKey, value);
   }
 
-  /// User-defined custom category names
-  static List<String> get customCategories {
+  /// User's category list, seeded once with [ContainerCategories.builtIn] on first launch
+  static List<String> get categories {
+    if (!_storage.getBool(StorageKey.categoriesSeeded, defaultValue: false)) {
+      final List<String> existingCustom = _storage.getStringList(
+        StorageKey.customCategories,
+      );
+      final List<String> seeded = ContainerCategories.availableCategories(
+        categories: ContainerCategories.builtIn,
+        containerCategories: existingCustom,
+      );
+      _storage.setStringList(StorageKey.customCategories, seeded);
+      _storage.setBool(StorageKey.categoriesSeeded, true);
+      return seeded;
+    }
     return _storage.getStringList(StorageKey.customCategories);
   }
 
-  static set customCategories(List<String> value) {
+  static set categories(List<String> value) {
+    _storage.setBool(StorageKey.categoriesSeeded, true);
     _storage.setStringList(StorageKey.customCategories, value);
   }
 
-  /// Built-in default category names hidden/deleted by the user
-  static List<String> get hiddenBuiltInCategories {
-    return _storage.getStringList(StorageKey.hiddenBuiltInCategories);
-  }
-
-  static set hiddenBuiltInCategories(List<String> value) {
-    _storage.setStringList(StorageKey.hiddenBuiltInCategories, value);
-  }
-
-  /// Built-in categories currently active (not deleted by the user)
-  static List<String> get activeBuiltInCategories {
-    final Set<String> hidden =
-        hiddenBuiltInCategories.map((c) => c.toLowerCase()).toSet();
-    return ContainerCategories.builtIn
-        .where((c) => !hidden.contains(c.toLowerCase()))
-        .toList();
-  }
-
-  /// All currently active categories (active built-ins + custom categories)
-  static List<String> get allActiveCategories {
-    return ContainerCategories.availableCategories(
-      builtInCategories: activeBuiltInCategories,
-      customCategories: customCategories,
-    );
-  }
-
-  /// Adds [rawCategory] to [customCategories] (or un-hides a deleted built-in)
-  /// if non-empty and not already present (case-insensitive). Returns the normalized name.
-  static String addCustomCategory(String rawCategory) {
+  /// Adds [rawCategory] to [categories] if non-empty and not already present
+  /// (case-insensitive). Returns the normalized name.
+  static String addCategory(String rawCategory) {
     final String normalized = ContainerCategories.normalize(rawCategory);
     if (normalized.isEmpty) return '';
 
     final String lower = normalized.toLowerCase();
-    final String? builtInMatch =
-        ContainerCategories.builtIn
-            .where((c) => c.toLowerCase() == lower)
-            .firstOrNull;
-    if (builtInMatch != null) {
-      final List<String> hidden = List<String>.of(hiddenBuiltInCategories);
-      final int before = hidden.length;
-      hidden.removeWhere((c) => c.toLowerCase() == lower);
-      if (hidden.length != before) {
-        hiddenBuiltInCategories = hidden;
-      }
-      return builtInMatch;
-    }
-
-    final List<String> existing = List<String>.of(customCategories);
+    final List<String> existing = List<String>.of(categories);
     for (final String entry in existing) {
       if (entry.toLowerCase() == lower) {
         return entry;
       }
     }
     existing.add(normalized);
-    customCategories = existing;
+    categories = existing;
     return normalized;
   }
 
-  /// Removes [rawCategory] (case-insensitive) from [customCategories].
+  /// Removes [rawCategory] (case-insensitive) from [categories].
   ///
-  /// Returns `true` if a custom category entry was removed.
-  static bool removeCustomCategory(String rawCategory) {
+  /// Returns `true` if a category was removed.
+  static bool removeCategory(String rawCategory) {
     final String target =
         ContainerCategories.normalize(rawCategory).toLowerCase();
     if (target.isEmpty) return false;
 
-    final List<String> existing = List<String>.of(customCategories);
+    final List<String> existing = List<String>.of(categories);
     final int before = existing.length;
     existing.removeWhere((c) => c.toLowerCase() == target);
     if (existing.length == before) return false;
 
-    customCategories = existing;
+    categories = existing;
     return true;
-  }
-
-  /// Deletes either a custom category or a built-in default category.
-  ///
-  /// Built-in defaults are recorded in [hiddenBuiltInCategories] so they stay
-  /// removed across restarts and auto-suggestions until restored.
-  static bool removeCategory(String rawCategory) {
-    final String normalized = ContainerCategories.normalize(rawCategory);
-    if (normalized.isEmpty) return false;
-
-    final String lower = normalized.toLowerCase();
-    final String? builtInMatch =
-        ContainerCategories.builtIn
-            .where((c) => c.toLowerCase() == lower)
-            .firstOrNull;
-    if (builtInMatch != null) {
-      final List<String> hidden = List<String>.of(hiddenBuiltInCategories);
-      if (hidden.any((c) => c.toLowerCase() == lower)) return false;
-      hidden.add(builtInMatch);
-      hiddenBuiltInCategories = hidden;
-      return true;
-    }
-
-    return removeCustomCategory(normalized);
   }
 
   /// Normalized website domains / Android package names excluded from autofill

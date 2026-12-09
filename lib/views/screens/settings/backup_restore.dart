@@ -251,10 +251,10 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
                   name: (container['name'] as String?) ?? '',
                   url: (container['url'] as String?) ?? '',
                   linkedSites: linkedSites,
-                  allowedCategories: UserPreferences.allActiveCategories,
+                  allowedCategories: UserPreferences.categories,
                 );
         for (final String category in categories) {
-          UserPreferences.addCustomCategory(category);
+          UserPreferences.addCategory(category);
         }
 
         return SQLite.addContainer(

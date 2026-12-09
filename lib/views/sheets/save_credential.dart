@@ -109,7 +109,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
     _categories = ContainerCategories.suggestList(
       name: baseName,
       url: widget.initialUrl,
-      allowedCategories: UserPreferences.allActiveCategories,
+      allowedCategories: UserPreferences.categories,
     );
 
     _urlCtrl.addListener(() {
@@ -117,7 +117,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
         _categories = ContainerCategories.suggestList(
           name: _nameCtrl.text,
           url: _urlCtrl.text,
-          allowedCategories: UserPreferences.allActiveCategories,
+          allowedCategories: UserPreferences.categories,
         );
       }
       setState(() {});

@@ -239,12 +239,10 @@ abstract final class ContainerCategories {
     return jsonEncode(normalized);
   }
 
-  /// Combines [builtInCategories] with persisted [customCategories] and any
-  /// extra category names found on existing containers, preserving order and
-  /// deduplicating case-insensitively.
+  /// Combines saved [categories] with any extra category names found on
+  /// existing containers, preserving order and deduplicating case-insensitively.
   static List<String> availableCategories({
-    Iterable<String> builtInCategories = builtIn,
-    Iterable<String> customCategories = const [],
+    Iterable<String> categories = builtIn,
     Iterable<String> containerCategories = const [],
   }) {
     final Set<String> seen = {};
@@ -260,8 +258,7 @@ abstract final class ContainerCategories {
       }
     }
 
-    addAll(builtInCategories);
-    addAll(customCategories);
+    addAll(categories);
     addAll(containerCategories);
     return result;
   }
