@@ -88,6 +88,10 @@ class AutofillService {
         true;
   }
 
+  Future<bool> get fillRequestedGenerate async {
+    return (await _channel.invokeMethod<bool>('fillRequestedGenerate')) == true;
+  }
+
   Future<bool> get fillRequestedNever async {
     return (await _channel.invokeMethod<bool>('fillRequestedNever')) == true;
   }

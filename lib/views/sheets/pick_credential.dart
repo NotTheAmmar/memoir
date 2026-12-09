@@ -1,16 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/controllers/database.dart';
-import 'package:memoir/controllers/password_generator.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/services/user_preferences.dart';
-import 'package:memoir/views/sheets/password_preferences.dart';
+import 'package:memoir/views/sheets/generate_password.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
 
@@ -65,15 +62,6 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
 
   /// Whether the inline password generator panel is open
   bool _showGenerator = false;
-
-  /// Currently generated password for signup / new-password fields
-  String _generatedPassword = '';
-
-  bool _useLetters = UserPreferences.useLetters;
-  bool _includeUppercase = UserPreferences.includeUppercase;
-  bool _includeNumbers = UserPreferences.includeNumbers;
-  bool _includeSpecialChars = UserPreferences.includeSpecialChars;
-  double _passwordLen = UserPreferences.passwordLen;
 
   @override
   void initState() {
@@ -134,68 +122,6 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
     if (!mounted) return;
     final PwDataset dataset = AutofillHandler.containerToDataset(container);
     context.navigator.pop(dataset);
-  }
-
-  String _generateNewPassword() {
-    final String generated = PasswordGenerator.randomPassword(
-      letters: _useLetters,
-      uppercase: _includeUppercase,
-      numbers: _includeNumbers,
-      specialChars: _includeSpecialChars,
-      passwordLen: _passwordLen,
-    );
-    setState(() {
-      _generatedPassword = generated;
-      _showGenerator = true;
-    });
-    return generated;
-  }
-
-  Future<void> _openGeneratorPreferences() async {
-    final result = await showModalBottomSheet<(bool, bool, bool, bool, double)>(
-      elevation: 10,
-      enableDrag: false,
-      isDismissible: false,
-      context: context,
-      builder:
-          (_) => PasswordPreferencesSheet(
-            useLetters: _useLetters,
-            includeUppercase: _includeUppercase,
-            includeNumbers: _includeNumbers,
-            includeSpecialChars: _includeSpecialChars,
-            passwordLen: _passwordLen,
-          ),
-    );
-    if (result == null || !mounted) return;
-    _useLetters = result.$1;
-    _includeUppercase = result.$2;
-    _includeNumbers = result.$3;
-    _includeSpecialChars = result.$4;
-    _passwordLen = result.$5;
-    _generateNewPassword();
-  }
-
-  void _fillGeneratedPassword() {
-    final String password =
-        _generatedPassword.isNotEmpty
-            ? _generatedPassword
-            : _generateNewPassword();
-    context.navigator.pop(
-      PwDataset(label: 'Generated Password', username: '', password: password),
-    );
-  }
-
-  Future<void> _copyGeneratedPassword() async {
-    if (_generatedPassword.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: _generatedPassword));
-    if (!mounted) return;
-    context.messenger.showSnackBar(
-      const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text("Generated password copied"),
-      ),
-    );
   }
 
   @override
@@ -274,87 +200,14 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
                       ? SizedBox(
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
-                          onPressed: _generateNewPassword,
+                          onPressed:
+                              () => setState(() => _showGenerator = true),
                           icon: const FaIcon(FontAwesomeIcons.dice, size: 15),
                           label: const Text("Generate & Fill Password"),
                         ),
                       )
-                      : Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    "Generated Password",
-                                    style: context.textTheme.labelLarge,
-                                  ),
-                                  const Spacer(),
-                                  IconButton(
-                                    tooltip: "Preferences",
-                                    onPressed: _openGeneratorPreferences,
-                                    icon: const FaIcon(
-                                      FontAwesomeIcons.sliders,
-                                      size: 14,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: "Regenerate",
-                                    onPressed: _generateNewPassword,
-                                    icon: const FaIcon(
-                                      FontAwesomeIcons.arrowsRotate,
-                                      size: 14,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: "Copy",
-                                    onPressed: _copyGeneratedPassword,
-                                    icon: const FaIcon(
-                                      FontAwesomeIcons.solidCopy,
-                                      size: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SelectableText(
-                                _generatedPassword,
-                                style: context.textTheme.bodyLarge?.copyWith(
-                                  fontFamily: MemoirTokens.monoFont,
-                                ),
-                              ),
-                              const Gap(4),
-                              Builder(
-                                builder: (_) {
-                                  final (
-                                    status,
-                                    color,
-                                  ) = PasswordGenerator.getStatus(
-                                    _generatedPassword,
-                                  );
-                                  return Text(
-                                    status,
-                                    style: context.textTheme.bodySmall
-                                        ?.copyWith(color: color),
-                                  );
-                                },
-                              ),
-                              const Gap(10),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: _fillGeneratedPassword,
-                                  icon: const FaIcon(
-                                    FontAwesomeIcons.key,
-                                    size: 14,
-                                  ),
-                                  label: const Text("Fill Password"),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      : GeneratedPasswordCard(
+                        onFill: (dataset) => context.navigator.pop(dataset),
                       ),
             ),
           ],
@@ -413,7 +266,7 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
             const Gap(8),
             Center(
               child: TextButton.icon(
-                onPressed: _generateNewPassword,
+                onPressed: () => setState(() => _showGenerator = true),
                 icon: const FaIcon(FontAwesomeIcons.dice, size: 13),
                 label: const Text("New account? Generate password"),
               ),

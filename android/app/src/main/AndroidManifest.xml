@@ -71,6 +71,12 @@
         <meta-data
             android:name="com.keevault.flutter_autofill_service.select_another_entry_drawable_name"
             android:value="ic_memoir_pick" />
+        <meta-data
+            android:name="com.keevault.flutter_autofill_service.generate_password"
+            android:value="Generate password" />
+        <meta-data
+            android:name="com.keevault.flutter_autofill_service.generate_password_drawable_name"
+            android:value="ic_memoir_generate" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

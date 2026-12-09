@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:memoir/app/theme.dart';
 import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/sheets/generate_password.dart';
 import 'package:memoir/views/sheets/pick_credential.dart';
 import 'package:memoir/views/sheets/save_credential.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -250,6 +251,55 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
 
         expect(find.text('Generated Password'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'GeneratePasswordSheet immediately shows generated password and fills on tap',
+      (tester) async {
+        UserPreferences.aesKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+        PwDataset? result;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => ElevatedButton(
+                      onPressed: () async {
+                        result = await showModalBottomSheet<PwDataset>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder:
+                              (_) => const GeneratePasswordSheet(
+                                currentSite: 'autofill.me',
+                              ),
+                        );
+                      },
+                      child: const Text('Open Generate'),
+                    ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Generate'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text('Generate Password'), findsOneWidget);
+        expect(find.text('for autofill.me'), findsOneWidget);
+        expect(find.text('Generated Password'), findsOneWidget);
+        expect(find.text('Fill Password'), findsOneWidget);
+
+        await tester.tap(find.text('Fill Password'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(result, isNotNull);
+        expect(result!.username, isEmpty);
+        expect(result!.password, isNotEmpty);
       },
     );
   });

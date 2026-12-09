@@ -202,6 +202,10 @@ abstract final class AutofillHandler {
   static Future<bool> get fillRequestedInteractive =>
       _service.fillRequestedInteractive;
 
+  /// Checks if the user tapped the direct "Generate password" autofill suggestion
+  static Future<bool> get fillRequestedGenerate =>
+      _service.fillRequestedGenerate;
+
   /// Checks if the user tapped "Never" on the system autofill save prompt
   static Future<bool> get fillRequestedNever => _service.fillRequestedNever;
 

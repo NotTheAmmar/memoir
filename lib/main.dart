@@ -69,6 +69,7 @@ Future<void> autofillEntryPoint() async {
       }
 
       final bool isNever = await AutofillHandler.fillRequestedNever;
+      final bool isGenerate = await AutofillHandler.fillRequestedGenerate;
       final bool isInteractive = await AutofillHandler.fillRequestedInteractive;
       final AutofillMetadata? metadata = await AutofillHandler.getMetadata();
 
@@ -85,6 +86,14 @@ Future<void> autofillEntryPoint() async {
       if (AutofillHandler.isMetadataBlocked(metadata)) {
         stateNotifier.value = const AutofillIdleState();
         await AutofillHandler.cancelOrFinish();
+        return;
+      }
+
+      if (isGenerate) {
+        stateNotifier.value = AutofillGenerateState(
+          requestId: ++requestCounter,
+          metadata: metadata,
+        );
         return;
       }
 

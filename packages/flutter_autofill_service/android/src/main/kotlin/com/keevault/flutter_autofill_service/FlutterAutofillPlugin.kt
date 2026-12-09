@@ -164,6 +164,12 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 )
                 result.success(mode == "/autofill_select")
             }
+            "fillRequestedGenerate" -> {
+                val mode = lastIntent?.getStringExtra(
+                    "autofill_mode"
+                )
+                result.success(mode == "/autofill_generate")
+            }
             "fillRequestedNever" -> {
                 val mode = lastIntent?.getStringExtra(
                     "autofill_mode"
@@ -1032,30 +1038,63 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             R.drawable.ic_baseline_playlist_add_24
         }
 
+        val generateLabel =
+            metaData.getString("com.keevault.flutter_autofill_service.generate_password")
+                ?: "Generate password"
+        val generateDrawableName =
+            metaData.getString("com.keevault.flutter_autofill_service.generate_password_drawable_name")
+        val generateDrawableId = if (generateDrawableName != null) {
+            getDrawable(generateDrawableName)
+        } else {
+            R.drawable.ic_lock_24dp
+        }
+
         val datasets = mutableListOf<Dataset>()
-        buildBucketedSelectAnotherDataset(
+        if (passwordFields.isNotEmpty() && formContext.formKind != AutofillFormKind.login) {
+            buildBucketedActionDataset(
+                fields = passwordFields,
+                isPasswordBucket = true,
+                requestCode = 1234,
+                autofillMode = "/autofill_generate",
+                datasetId = "test generate password",
+                activityName = activityName,
+                structure = structure,
+                formContext = formContext,
+                drawableId = generateDrawableId,
+                label = generateLabel,
+                inlineRequest = inlineRequest,
+                isFillDialogRequest = isFillDialogRequest,
+                useModernApi = useModernApi,
+            )?.let { datasets.add(it) }
+        }
+
+        buildBucketedActionDataset(
             fields = passwordFields,
             isPasswordBucket = true,
             requestCode = 1231,
+            autofillMode = "/autofill_select",
+            datasetId = "test pick another password",
             activityName = activityName,
             structure = structure,
             formContext = formContext,
             drawableId = drawableId,
-            selectAnotherEntryLabel = selectAnotherEntryLabel,
+            label = selectAnotherEntryLabel,
             inlineRequest = inlineRequest,
             isFillDialogRequest = isFillDialogRequest,
             useModernApi = useModernApi,
         )?.let { datasets.add(it) }
 
-        buildBucketedSelectAnotherDataset(
+        buildBucketedActionDataset(
             fields = identifierFields,
             isPasswordBucket = false,
             requestCode = 1233,
+            autofillMode = "/autofill_select",
+            datasetId = "test pick another identifier",
             activityName = activityName,
             structure = structure,
             formContext = formContext,
             drawableId = drawableId,
-            selectAnotherEntryLabel = selectAnotherEntryLabel,
+            label = selectAnotherEntryLabel,
             inlineRequest = inlineRequest,
             isFillDialogRequest = isFillDialogRequest,
             useModernApi = useModernApi,
@@ -1064,15 +1103,17 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
         return datasets
     }
 
-    private fun buildBucketedSelectAnotherDataset(
+    private fun buildBucketedActionDataset(
         fields: List<MatchedField>,
         isPasswordBucket: Boolean,
         requestCode: Int,
+        autofillMode: String,
+        datasetId: String,
         activityName: String,
         structure: AssistStructureParser,
         formContext: FormContext,
         drawableId: Int,
-        selectAnotherEntryLabel: String,
+        label: String,
         inlineRequest: InlineSuggestionsRequest?,
         isFillDialogRequest: Boolean,
         useModernApi: Boolean,
@@ -1088,7 +1129,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             structure.packageNames,
             structure.webDomains,
             context,
-            "/autofill_select",
+            autofillMode,
             null,
             bucketContext,
         )
@@ -1104,7 +1145,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 fields.forEach { field ->
                     if (useModernApi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         configureDataset(
-                            selectAnotherEntryLabel,
+                            label,
                             drawableId,
                             inlineRequest != null,
                             isFillDialogRequest,
@@ -1116,18 +1157,18 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                         )
                     } else {
                         configureDatasetPreS(
-                            selectAnotherEntryLabel,
+                            label,
                             drawableId,
                             null,
                             field,
                         )
                     }
                 }
-                setId(if (isPasswordBucket) "test pick another password" else "test pick another identifier")
+                setId(datasetId)
                 setAuthentication(intentSender)
             }.build()
         } catch (e: IllegalStateException) {
-            logger.warn { "Failed to add pick another item dataset: $e" }
+            logger.warn { "Failed to add action dataset ($datasetId): $e" }
             null
         }
     }
