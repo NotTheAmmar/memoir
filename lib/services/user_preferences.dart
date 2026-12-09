@@ -338,6 +338,23 @@ abstract final class UserPreferences extends ChangeNotifier {
     return normalized;
   }
 
+  /// Removes [rawCategory] (case-insensitive) from [customCategories].
+  ///
+  /// Returns `true` if a custom category entry was removed.
+  static bool removeCustomCategory(String rawCategory) {
+    final String target =
+        ContainerCategories.normalize(rawCategory).toLowerCase();
+    if (target.isEmpty) return false;
+
+    final List<String> existing = List<String>.of(customCategories);
+    final int before = existing.length;
+    existing.removeWhere((c) => c.toLowerCase() == target);
+    if (existing.length == before) return false;
+
+    customCategories = existing;
+    return true;
+  }
+
   /// Normalized website domains / Android package names excluded from autofill
   static List<String> get autofillBlockedTargets {
     return _storage.getStringList(StorageKey.autofillBlockedTargets);

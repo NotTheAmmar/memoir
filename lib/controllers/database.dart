@@ -680,4 +680,25 @@ abstract final class SQLite {
 
     if (changes == 0) await updateContainer(container);
   }
+
+  /// Strips [category] (case-insensitive) from any containers that reference it.
+  static Future<void> removeCategoryFromAllContainers(String category) async {
+    final String target = ContainerCategories.normalize(category).toLowerCase();
+    if (!_initialized || target.isEmpty) return;
+
+    final List<Map<String, dynamic>> rows = await _database.rawQuery(
+      "SELECT id, category FROM $_tableName",
+    );
+    for (final Map<String, dynamic> row in rows) {
+      final List<String> current = ContainerCategories.decode(row['category']);
+      final List<String> next =
+          current.where((c) => c.toLowerCase() != target).toList();
+      if (next.length != current.length) {
+        await _database.rawUpdate(
+          "UPDATE $_tableName SET category = ? WHERE id = ?",
+          [ContainerCategories.encode(next), row['id']],
+        );
+      }
+    }
+  }
 }

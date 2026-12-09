@@ -6,6 +6,7 @@ import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/screens/vault/widgets/containers_builder.dart';
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -125,6 +126,10 @@ void main() {
           expect(UserPreferences.addCustomCategory('travel'), 'Travel');
           expect(UserPreferences.addCustomCategory('Finance'), 'Finance');
           expect(UserPreferences.customCategories, ['Travel']);
+
+          expect(UserPreferences.removeCustomCategory('travel'), isTrue);
+          expect(UserPreferences.removeCustomCategory('travel'), isFalse);
+          expect(UserPreferences.customCategories, isEmpty);
         },
       );
     },
@@ -195,6 +200,52 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('HDFC Bank'), findsOneWidget);
       expect(find.text('GitHub'), findsNothing);
+    });
+  });
+
+  group('CategoryPicker custom category deletion', () {
+    testWidgets('Manage dialog deletes custom category and updates selection', (
+      tester,
+    ) async {
+      UserPreferences.customCategories = ['Travle'];
+      List<String> selected = ['Dev', 'Travle'];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme,
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, setState) {
+                return CategoryPicker(
+                  selectedCategories: selected,
+                  onChanged: (next) => setState(() => selected = next),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Manage'), findsOneWidget);
+
+      await tester.tap(find.text('Manage'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('Custom Categories'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete Travle'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(UserPreferences.customCategories, isEmpty);
+      expect(selected, ['Dev']);
+
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.widgetWithText(FilterChip, 'Travle'), findsNothing);
+      expect(find.text('Manage'), findsNothing);
     });
   });
 }
