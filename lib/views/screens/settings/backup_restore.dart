@@ -251,6 +251,7 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
                   name: (container['name'] as String?) ?? '',
                   url: (container['url'] as String?) ?? '',
                   linkedSites: linkedSites,
+                  allowedCategories: UserPreferences.allActiveCategories,
                 );
         for (final String category in categories) {
           UserPreferences.addCustomCategory(category);

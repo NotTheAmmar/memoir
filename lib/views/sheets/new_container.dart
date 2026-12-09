@@ -6,6 +6,7 @@ import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/password_generator.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/models/category.dart';
+import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/sheets/widgets/linked_sites_editor.dart';
 import 'package:memoir/views/sheets/widgets/password_tools.dart';
 import 'package:memoir/views/widgets/category_picker.dart';
@@ -83,6 +84,7 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
       name: _nameCtrl.text,
       url: _urlCtrl.text,
       linkedSites: _linkedSites,
+      allowedCategories: UserPreferences.allActiveCategories,
     );
     if (suggested.join('|') != _categories.join('|')) {
       setState(() => _categories = suggested);

@@ -76,6 +76,7 @@ class _SettingsState extends State<Settings> {
         name: c.name,
         url: c.url,
         linkedSites: c.linkedSites,
+        allowedCategories: UserPreferences.allActiveCategories,
       );
       if (suggested.isNotEmpty) {
         matches.add((c, suggested));

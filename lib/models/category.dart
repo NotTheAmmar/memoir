@@ -239,10 +239,11 @@ abstract final class ContainerCategories {
     return jsonEncode(normalized);
   }
 
-  /// Combines [builtIn] categories with persisted [customCategories] and any
+  /// Combines [builtInCategories] with persisted [customCategories] and any
   /// extra category names found on existing containers, preserving order and
   /// deduplicating case-insensitively.
   static List<String> availableCategories({
+    Iterable<String> builtInCategories = builtIn,
     Iterable<String> customCategories = const [],
     Iterable<String> containerCategories = const [],
   }) {
@@ -259,7 +260,7 @@ abstract final class ContainerCategories {
       }
     }
 
-    addAll(builtIn);
+    addAll(builtInCategories);
     addAll(customCategories);
     addAll(containerCategories);
     return result;
@@ -267,10 +268,14 @@ abstract final class ContainerCategories {
 
   /// Suggests one or more built-in categories from a container's [name],
   /// [url], and [linkedSites] using offline keyword and structural heuristics.
+  ///
+  /// When [allowedCategories] is provided, only suggestions present in that
+  /// set (case-insensitive) are returned.
   static List<String> suggestList({
     String name = '',
     String url = '',
     List<String> linkedSites = const [],
+    Iterable<String>? allowedCategories,
   }) {
     final String haystack =
         <String>[name, url, ...linkedSites].join(' ').toLowerCase();
@@ -302,7 +307,12 @@ abstract final class ContainerCategories {
       suggested.add('Websites');
     }
 
-    return normalizeList(suggested);
+    final List<String> normalized = normalizeList(suggested);
+    if (allowedCategories == null) return normalized;
+
+    final Set<String> allowed =
+        allowedCategories.map((c) => normalize(c).toLowerCase()).toSet();
+    return normalized.where((c) => allowed.contains(c.toLowerCase())).toList();
   }
 
   /// Convenience single-category suggestion returning the primary match or `''`.

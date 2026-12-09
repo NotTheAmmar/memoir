@@ -70,19 +70,8 @@ class _CategoryPickerState extends State<CategoryPicker> {
     widget.onChanged(updated);
   }
 
-  bool _isCustomCategory(String category) {
-    final String lower = category.toLowerCase();
-    final bool isBuiltIn = ContainerCategories.builtIn.any(
-      (b) => b.toLowerCase() == lower,
-    );
-    if (isBuiltIn) return false;
-    return UserPreferences.customCategories.any(
-      (c) => c.toLowerCase() == lower,
-    );
-  }
-
-  Future<void> _deleteCustomCategory(String category) async {
-    UserPreferences.removeCustomCategory(category);
+  Future<void> _deleteCategory(String category) async {
+    UserPreferences.removeCategory(category);
     await SQLite.removeCategoryFromAllContainers(category);
     if (!mounted) return;
 
@@ -101,7 +90,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
         return AlertDialog(
           title: const Text('Delete Category'),
           content: Text(
-            'Delete custom category "$category"? Any entries using it will remain saved.',
+            'Delete category "$category"? Any entries using it will remain saved.',
           ),
           actions: [
             TextButton(
@@ -117,7 +106,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
       },
     );
     if (confirmed == true) {
-      await _deleteCustomCategory(category);
+      await _deleteCategory(category);
     }
   }
 
@@ -127,20 +116,26 @@ class _CategoryPickerState extends State<CategoryPicker> {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (_, setDialogState) {
-            final List<String> custom = UserPreferences.customCategories;
+            final List<String> allCategories =
+                ContainerCategories.availableCategories(
+                  builtInCategories: UserPreferences.activeBuiltInCategories,
+                  customCategories: UserPreferences.customCategories,
+                  containerCategories: widget.selectedCategories,
+                );
+
             return AlertDialog(
-              title: const Text('Custom Categories'),
+              title: const Text('Manage Categories'),
               content:
-                  custom.isEmpty
-                      ? const Text('No custom categories left.')
+                  allCategories.isEmpty
+                      ? const Text('No categories available.')
                       : SizedBox(
                         width: double.maxFinite,
                         child: ListView.separated(
                           shrinkWrap: true,
-                          itemCount: custom.length,
+                          itemCount: allCategories.length,
                           separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (_, index) {
-                            final String cat = custom[index];
+                            final String cat = allCategories[index];
                             return ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
@@ -148,7 +143,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
                               trailing: IconButton(
                                 tooltip: 'Delete $cat',
                                 onPressed: () async {
-                                  await _deleteCustomCategory(cat);
+                                  await _deleteCategory(cat);
                                   if (dialogContext.mounted) {
                                     setDialogState(() {});
                                   }
@@ -187,9 +182,9 @@ class _CategoryPickerState extends State<CategoryPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final List<String> customCategories = UserPreferences.customCategories;
     final List<String> options = ContainerCategories.availableCategories(
-      customCategories: customCategories,
+      builtInCategories: UserPreferences.activeBuiltInCategories,
+      customCategories: UserPreferences.customCategories,
       containerCategories: widget.selectedCategories,
     );
 
@@ -211,7 +206,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
               ),
             ],
             const Spacer(),
-            if (customCategories.isNotEmpty)
+            if (options.isNotEmpty)
               TextButton.icon(
                 onPressed: _openManageCategoriesDialog,
                 style: TextButton.styleFrom(
@@ -231,10 +226,7 @@ class _CategoryPickerState extends State<CategoryPicker> {
             children: [
               for (final String category in options) ...[
                 GestureDetector(
-                  onLongPress:
-                      _isCustomCategory(category)
-                          ? () => _confirmDeleteCategory(category)
-                          : null,
+                  onLongPress: () => _confirmDeleteCategory(category),
                   child: FilterChip(
                     label: Text(category),
                     selected: widget.selectedCategories.any(

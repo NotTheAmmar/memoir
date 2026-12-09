@@ -130,6 +130,22 @@ void main() {
           expect(UserPreferences.removeCustomCategory('travel'), isTrue);
           expect(UserPreferences.removeCustomCategory('travel'), isFalse);
           expect(UserPreferences.customCategories, isEmpty);
+
+          UserPreferences.hiddenBuiltInCategories = [];
+          expect(UserPreferences.removeCategory('gaming'), isTrue);
+          expect(
+            UserPreferences.activeBuiltInCategories,
+            isNot(contains('Gaming')),
+          );
+          expect(
+            ContainerCategories.suggestList(
+              name: 'Steam',
+              allowedCategories: UserPreferences.allActiveCategories,
+            ),
+            isNot(contains('Gaming')),
+          );
+          expect(UserPreferences.addCustomCategory('Gaming'), 'Gaming');
+          expect(UserPreferences.activeBuiltInCategories, contains('Gaming'));
         },
       );
     },
@@ -203,49 +219,63 @@ void main() {
     });
   });
 
-  group('CategoryPicker custom category deletion', () {
-    testWidgets('Manage dialog deletes custom category and updates selection', (
-      tester,
-    ) async {
-      UserPreferences.customCategories = ['Travle'];
-      List<String> selected = ['Dev', 'Travle'];
+  group('CategoryPicker category deletion', () {
+    testWidgets(
+      'Manage dialog deletes custom and built-in categories and updates selection',
+      (tester) async {
+        UserPreferences.customCategories = ['Travle'];
+        UserPreferences.hiddenBuiltInCategories = [];
+        List<String> selected = ['Dev', 'Travle', 'Gaming'];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: darkTheme,
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (_, setState) {
-                return CategoryPicker(
-                  selectedCategories: selected,
-                  onChanged: (next) => setState(() => selected = next),
-                );
-              },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (_, setState) {
+                  return CategoryPicker(
+                    selectedCategories: selected,
+                    onChanged: (next) => setState(() => selected = next),
+                  );
+                },
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Manage'), findsOneWidget);
+        expect(find.text('Manage'), findsOneWidget);
 
-      await tester.tap(find.text('Manage'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('Manage'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('Custom Categories'), findsOneWidget);
-      await tester.tap(find.byTooltip('Delete Travle'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Manage Categories'), findsOneWidget);
+        await tester.tap(find.byTooltip('Delete Gaming'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(UserPreferences.customCategories, isEmpty);
-      expect(selected, ['Dev']);
+        await tester.scrollUntilVisible(
+          find.byTooltip('Delete Travle'),
+          150,
+          scrollable: find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.tap(find.byTooltip('Delete Travle'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      await tester.tap(find.text('Done'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+        expect(UserPreferences.customCategories, isEmpty);
+        expect(UserPreferences.hiddenBuiltInCategories, ['Gaming']);
+        expect(selected, ['Dev']);
 
-      expect(find.widgetWithText(FilterChip, 'Travle'), findsNothing);
-      expect(find.text('Manage'), findsNothing);
-    });
+        await tester.tap(find.text('Done'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.widgetWithText(FilterChip, 'Travle'), findsNothing);
+      },
+    );
   });
 }
