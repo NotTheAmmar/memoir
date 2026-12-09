@@ -5,10 +5,9 @@ import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/encryptor.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/local_authenticator.dart';
 import 'package:memoir/views/widgets/retro_chrome.dart';
 
-/// Page to have the user access the vault by master password or biometrics
+/// Page to have the user access the vault by entering their Master Password.
 class AuthenticationPage extends StatefulWidget {
   const AuthenticationPage({super.key});
 
@@ -65,14 +64,6 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
         _hasError = true;
         _error = "Invalid Master Password";
       });
-    }
-  }
-
-  Future<void> _unlockWithBiometrics() async {
-    final bool ok = await LocalAuthenticator.authenticate();
-    if (!mounted) return;
-    if (ok) {
-      context.navigator.pushReplacementNamed(Routes.vault);
     }
   }
 
@@ -160,21 +151,6 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                         ),
                       ),
                     ),
-                    if (LocalAuthenticator.canAuthenticate) ...[
-                      const Gap(12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _unlockWithBiometrics,
-                          icon: FaIcon(
-                            FontAwesomeIcons.fingerprint,
-                            size: 16,
-                            color: context.colorScheme.secondary,
-                          ),
-                          label: const Text("Use Biometrics"),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

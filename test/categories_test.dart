@@ -91,9 +91,26 @@ void main() {
             id: 1,
             name: 'GitHub',
             password: 'pw',
-            category: 'Dev',
+            categories: ['Dev', 'Apps'],
           );
+          expect(c.categories, ['Dev', 'Apps']);
+          expect(c.toJson()['categories'], ['Dev', 'Apps']);
           expect(c.toJson()['category'], 'Dev');
+          expect(
+            ContainerCategories.decode(
+              ContainerCategories.encode(['Dev', 'Apps']),
+            ),
+            ['Dev', 'Apps'],
+          );
+          expect(ContainerCategories.decode('Finance'), ['Finance']);
+          expect(
+            ContainerCategories.suggestList(
+              name: 'GitHub',
+              url: 'github.com',
+              linkedSites: ['com.github.android'],
+            ),
+            containsAll(['Dev', 'Apps', 'Websites']),
+          );
 
           final my.Container uncategorized = my.Container(
             id: 2,
@@ -123,7 +140,7 @@ void main() {
           name: 'GitHub',
           username: 'ammar',
           password: 'pw1',
-          category: 'Dev',
+          categories: ['Dev', 'Apps'],
         ),
         my.Container(
           id: 2,
@@ -153,19 +170,29 @@ void main() {
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Dev'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('GitHub'), findsOneWidget);
       expect(find.text('HDFC Bank'), findsNothing);
       expect(find.text('WiFi Router'), findsNothing);
 
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Apps'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('GitHub'), findsOneWidget);
+      expect(find.text('HDFC Bank'), findsNothing);
+
       await tester.tap(find.widgetWithText(ChoiceChip, 'Uncategorized'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('WiFi Router'), findsOneWidget);
       expect(find.text('GitHub'), findsNothing);
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.enterText(find.byType(SearchBar), 'finance');
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('HDFC Bank'), findsOneWidget);
       expect(find.text('GitHub'), findsNothing);
     });

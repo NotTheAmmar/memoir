@@ -125,6 +125,7 @@ void main() {
       expect(find.text('Generate & Fill Password'), findsOneWidget);
       await tester.tap(find.text('Generate & Fill Password'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.text('Generated Password'), findsOneWidget);
       expect(find.text('Fill Password'), findsOneWidget);

@@ -680,14 +680,14 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
     private fun resultWithDataset(pwDataset: PwDataset, result: Result) {
         val structureParcel: AssistStructure? =
-            lastIntent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
-                ?: activity?.intent?.extras?.getParcelable(
+            activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
+                ?: lastIntent?.extras?.getParcelable(
                     AutofillManager.EXTRA_ASSIST_STRUCTURE
                 )
 
         val clientState: Bundle =
-            lastIntent?.extras?.getParcelable(AutofillManager.EXTRA_CLIENT_STATE)
-                ?: activity?.intent?.extras?.getParcelable(
+            activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_CLIENT_STATE)
+                ?: lastIntent?.extras?.getParcelable(
                     AutofillManager.EXTRA_CLIENT_STATE
                 ) ?: Bundle()
 
@@ -702,6 +702,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             return
         }
         val structure = AssistStructureParser(structureParcel)
+        val focusedId = structure.focusedAutofillId
         logger.debug { "structure: $structure" }
         logger.info { "packageName: ${context.packageName}" }
 
@@ -717,10 +718,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             )
 
             // Ignore IMEs that only allow one item because we require at least two.
-            // We are returning a single dataset so maybe this restriction is not
-            // needed? but then again maybe it would be confusing for user to see their
-            // selected item come up in the keyboard only after picking a different
-            // entry so we use this as a proxy for when we need to disable IME integration
             val respondInline = maxInlineSuggestionCount >= 2
 
             val builder =
@@ -728,9 +725,41 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             builder.apply {
                 setId("test ${pwDataset.username} ${pwDataset.password} ${pwDataset.label}")
                 val filledAutofillIds = mutableSetOf<AutofillId>()
+
+                if (focusedId != null) {
+                    val focusedType = structure.fieldIds.entries
+                        .find { it.value.any { mf -> mf.autofillId == focusedId } }?.key
+                    if (focusedType != null) {
+                        val valueForFocused = pwDataset.valueForType(focusedType)
+                        if (valueForFocused.isNotBlank()) {
+                            val focusedField = structure.fieldIds[focusedType]
+                                ?.find { it.autofillId == focusedId }
+                            if (focusedField != null) {
+                                filledAutofillIds.add(focusedId)
+                                configureDataset(
+                                    pwDataset.label,
+                                    null,
+                                    respondInline,
+                                    isFillDialogRequest,
+                                    valueForFocused,
+                                    inlineRequest,
+                                    -1,
+                                    false,
+                                    focusedField,
+                                    pwDataset.displaySubtitle
+                                )
+                            }
+                        }
+                    }
+                }
+
                 structure.fieldIds.flatMap { entry ->
                     entry.value.map { entry.key to it }
                 }.sortedByDescending { it.second.heuristic.weight }.forEach allIds@{ (type, field) ->
+                    val autoFillValue = pwDataset.valueForType(type)
+                    if (autoFillValue.isEmpty()) {
+                        return@allIds
+                    }
                     val isNewAutofillId = filledAutofillIds.add(field.autofillId)
                     logger.debug {
                         "Adding data set at weight ${field.heuristic.weight} for ${
@@ -742,10 +771,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                         return@allIds
                     }
 
-                    val autoFillValue = pwDataset.valueForType(type)
-                    if (autoFillValue.isEmpty()) {
-                        return@allIds
-                    }
                     configureDataset(
                         pwDataset.label,
                         null,
@@ -761,11 +786,17 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
                 }
             }
-            val datasetResponse = builder.build()
+            val datasetResponse = try {
+                builder.build()
+            } catch (e: IllegalStateException) {
+                logger.warn { "No fillable fields matched in single-dataset selection: $e" }
+                resultWithNullDataset(result)
+                return
+            }
 
             val replyIntent = Intent().apply {
-                // Send the data back to the service.
-                    putExtra(EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, datasetResponse)
+                // Return under EXTRA_AUTHENTICATION_RESULT for universal support across Android 12+ and 13+.
+                putExtra(EXTRA_AUTHENTICATION_RESULT, datasetResponse)
             }
 
             activity.setResult(RESULT_OK, replyIntent)
@@ -778,6 +809,10 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     entry.value.map { entry.key to it }
                 }.sortedByDescending { it.second.heuristic.weight }
                     .forEach allIds@{ (type, field) ->
+                        val autoFillValue = pwDataset.valueForType(type)
+                        if (autoFillValue.isEmpty()) {
+                            return@allIds
+                        }
                         val isNewAutofillId = filledAutofillIds.add(field.autofillId)
                         logger.debug {
                             "Adding data set at weight ${field.heuristic.weight} for ${
@@ -789,10 +824,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                             return@allIds
                         }
 
-                        val autoFillValue = pwDataset.valueForType(type)
-                        if (autoFillValue.isEmpty()) {
-                            return@allIds
-                        }
                         configureDatasetPreS(
                             pwDataset.label,
                             null,
@@ -803,10 +834,15 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
                     }
             }
-            val datasetResponse = builder.build()
+            val datasetResponse = try {
+                builder.build()
+            } catch (e: IllegalStateException) {
+                logger.warn { "No fillable fields matched in single-dataset selection: $e" }
+                resultWithNullDataset(result)
+                return
+            }
 
             val replyIntent = Intent().apply {
-                // Send the data back to the service.
                 putExtra(EXTRA_AUTHENTICATION_RESULT, datasetResponse)
             }
 
@@ -892,6 +928,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     isPinned,
                     if (isPinned) pinnedIcon() else R.drawable.ic_person_24dp,
                     !isPinned,
+                    subtitle,
                 )
             } else null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

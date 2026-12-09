@@ -13,7 +13,9 @@ import 'package:memoir/services/user_preferences.dart';
 /// Matching priority:
 /// 1. Direct URL / package name match against [my.Container.url]
 /// 2. Linked site / app match against [my.Container.linkedSites]
-/// 3. Fallback to up to 10 containers
+///
+/// If neither matches, no fallback datasets are returned; Android presents only
+/// the "Choose another credential" option to open [PickCredentialSheet].
 abstract final class AutofillHandler {
   /// Singleton autofill service instance
   static final AutofillService _service = AutofillService();
@@ -159,9 +161,7 @@ abstract final class AutofillHandler {
       ];
     }
 
-    // Fallback: return up to 10 containers when no direct or linked match exists
-    final List<my.Container> all = await SQLite.getContainers(limit: 10);
-    return all.map((c) => containerToDataset(c)).toList();
+    return const [];
   }
 
   /// Converts a [my.Container] to a [PwDataset] for the autofill framework

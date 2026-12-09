@@ -37,7 +37,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
   Color _passwordStatusColor = Colors.grey;
   bool _isNameDuplicate = false;
   late List<String> _linkedSites;
-  late String _category;
+  late List<String> _categories;
 
   @override
   void initState() {
@@ -54,7 +54,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
     _urlCtrl.text = widget.container.url;
     _notesCtrl.text = widget.container.notes;
     _linkedSites = List.of(widget.container.linkedSites);
-    _category = widget.container.category;
+    _categories = List.of(widget.container.categories);
   }
 
   @override
@@ -109,7 +109,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
           notes: _notesCtrl.text.trim(),
           faviconUrl: faviconUrl,
           linkedSites: _linkedSites,
-          category: _category,
+          categories: _categories,
         ),
       ).then((_) {
         if (!mounted) return;
@@ -264,8 +264,8 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: CategoryPicker(
-                      selectedCategory: _category,
-                      onChanged: (cat) => setState(() => _category = cat),
+                      selectedCategories: _categories,
+                      onChanged: (cats) => setState(() => _categories = cats),
                     ),
                   ),
                 ),

@@ -19,10 +19,25 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _introCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  );
+  late final Animation<double> _fadeAnim = CurvedAnimation(
+    parent: _introCtrl,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<double> _scaleAnim = Tween<double>(
+    begin: 0.92,
+    end: 1.0,
+  ).animate(_fadeAnim);
+
   @override
   void initState() {
     super.initState();
+    _introCtrl.forward();
 
     Future.delayed(const Duration(seconds: 1, milliseconds: 200), () {
       if (!mounted) return;
@@ -32,6 +47,12 @@ class _SplashScreenState extends State<SplashScreen> {
         _navigateToNextPage();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _introCtrl.dispose();
+    super.dispose();
   }
 
   /// Authenticates user with device biometrics before entering the vault.
@@ -83,18 +104,26 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       body: RetroBackdrop(
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const MemoirLogoMark(size: 112, withHero: true),
-              const Gap(24),
-              Text(
-                "MEMOIR",
-                style: context.textTheme.titleLarge?.copyWith(letterSpacing: 3),
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            child: ScaleTransition(
+              scale: _scaleAnim,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const MemoirLogoMark(size: 112, withHero: true),
+                  const Gap(24),
+                  Text(
+                    "MEMOIR",
+                    style: context.textTheme.titleLarge?.copyWith(
+                      letterSpacing: 3,
+                    ),
+                  ),
+                  const Gap(6),
+                  Text("PERSONAL VAULT", style: context.textTheme.labelSmall),
+                ],
               ),
-              const Gap(6),
-              Text("PERSONAL VAULT", style: context.textTheme.labelSmall),
-            ],
+            ),
           ),
         ),
       ),

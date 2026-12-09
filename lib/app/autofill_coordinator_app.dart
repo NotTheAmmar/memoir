@@ -110,12 +110,12 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
           enableDrag: true,
           builder: (_) => PickCredentialSheet(currentSite: currentSite),
         ).then((dataset) async {
-          widget.onResetIdle();
           if (dataset != null) {
             await AutofillHandler.fillSingleDataset(dataset);
           } else {
             await AutofillHandler.cancelOrFinish();
           }
+          widget.onResetIdle();
         });
       case AutofillSaveState(:final metadata):
         final String url = AutofillHandler.extractPrimaryTarget(metadata);
@@ -133,8 +133,8 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
                 initialUrl: url,
               ),
         ).then((_) async {
-          widget.onResetIdle();
           await AutofillHandler.onSaveComplete();
+          widget.onResetIdle();
         });
     }
   }

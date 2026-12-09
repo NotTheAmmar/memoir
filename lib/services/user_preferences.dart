@@ -80,6 +80,16 @@ abstract final class UserPreferences extends ChangeNotifier {
     themeNotifier.notifyListeners();
   }
 
+  /// Whether textured backgrounds use subtle ambient animation
+  static bool get animateBackground {
+    return _storage.getBool(StorageKey.animateBackground, defaultValue: true);
+  }
+
+  static set animateBackground(bool value) {
+    _storage.setBool(StorageKey.animateBackground, value);
+    themeNotifier.notifyListeners();
+  }
+
   /// Whether vault entry cards use compact density
   static bool get compactVault {
     return _storage.getBool(StorageKey.compactVault);

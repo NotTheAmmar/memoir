@@ -64,9 +64,12 @@ class AssistStructureParser(structure: AssistStructure) {
             "com.microsoft.emmx",
             "com.mmbox.browser",
             "com.mmbox.xbrowser",
+            "com.mycompany.app.soulbrowser",
+            "com.mycompany.app.soulbrowser.pro",
             "com.naver.whale",
             "com.opera.browser",
             "com.opera.browser.beta",
+            "com.opera.gx",
             "com.opera.mini.native",
             "com.opera.mini.native.beta",
             "com.opera.touch",
@@ -97,6 +100,7 @@ class AssistStructureParser(structure: AssistStructure) {
             "org.bromite.bromite",
             "org.bromite.chromium",
             "org.codeaurora.swe.browser",
+            "org.cromite.cromite",
             "org.gnu.icecat",
             "org.mozilla.fenix",
             "org.mozilla.fenix.nightly",
@@ -126,9 +130,41 @@ class AssistStructureParser(structure: AssistStructure) {
             packageNames.removeAll(excludedPackageIds)
             packageNames.removeIf() {p -> p.startsWith("PopupWindow:")}
         }
-        if (webDomains.isNotEmpty() && !packageNames.any { it in trustedCompatBrowsers + trustedNativeBrowsers }) {
+        val isTrustedBrowser = packageNames.any { it in trustedCompatBrowsers + trustedNativeBrowsers }
+        if (webDomains.isNotEmpty() && !isTrustedBrowser) {
             webDomains.clear()
         }
+        if (webDomains.isEmpty() && isTrustedBrowser) {
+            extractBrowserUrlBarDomain()?.let { webDomains.add(it) }
+        }
+    }
+
+    private fun extractBrowserUrlBarDomain(): WebDomain? {
+        val urlIdHints = listOf("url", "address", "omnibox", "location")
+        val domainPattern = Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$")
+        for (node in allNodes) {
+            val id = node.idEntry?.lowercase() ?: continue
+            if (!urlIdHints.any { id.contains(it) }) continue
+            if (id.contains("password") || id.contains("search_button")) continue
+
+            val raw = node.text?.toString()?.trim() ?: continue
+            if (raw.isEmpty() || raw.length > 200 || raw.contains(' ') || raw.contains('@')) continue
+
+            val candidate = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                raw
+            } else if (domainPattern.matches(raw)) {
+                "https://$raw"
+            } else {
+                continue
+            }
+
+            val parsed = android.net.Uri.parse(candidate)
+            val host = parsed.host?.trim()?.lowercase()
+            if (!host.isNullOrEmpty() && host.contains('.')) {
+                return WebDomain(parsed.scheme ?: "https", host)
+            }
+        }
+        return null
     }
 
     private fun traverseStructure(structure: AssistStructure) {

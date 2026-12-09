@@ -83,10 +83,10 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
   /// Whether to update [_matchingExisting] instead of creating a new container
   bool _updateExisting = false;
 
-  /// Selected or auto-suggested category for a new container
-  String _category = '';
+  /// Selected or auto-suggested categories for a new container
+  List<String> _categories = [];
 
-  /// Whether the user manually picked [_category]
+  /// Whether the user manually picked [_categories]
   bool _categoryManuallySet = false;
 
   @override
@@ -106,14 +106,14 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
     _emailCtrl = TextEditingController(text: widget.initialEmail);
     _phoneCtrl = TextEditingController(text: widget.initialPhone);
     _passwordCtrl = TextEditingController(text: widget.initialPassword);
-    _category = ContainerCategories.suggest(
+    _categories = ContainerCategories.suggestList(
       name: baseName,
       url: widget.initialUrl,
     );
 
     _urlCtrl.addListener(() {
       if (!_categoryManuallySet) {
-        _category = ContainerCategories.suggest(
+        _categories = ContainerCategories.suggestList(
           name: _nameCtrl.text,
           url: _urlCtrl.text,
         );
@@ -236,8 +236,10 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                   ? existing.faviconUrl
                   : FaviconWidget.faviconUrlFromDomain(url),
           linkedSites: existing.linkedSites,
-          category:
-              existing.category.isNotEmpty ? existing.category : _category,
+          categories:
+              existing.categories.isNotEmpty
+                  ? existing.categories
+                  : _categories,
         ),
       );
       if (mounted) context.navigator.pop(true);
@@ -261,7 +263,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
       phone: newPhone,
       url: url,
       faviconUrl: faviconUrl,
-      category: _category,
+      categories: _categories,
     );
     if (mounted) context.navigator.pop(true);
   }
@@ -346,18 +348,27 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
             key: _key,
             child: Column(
               children: [
-                if (!_updateExisting) ...[
-                  // ── Container Name ────────────────────────────
-                  TextFormField(
-                    controller: _nameCtrl,
-                    validator: _validateName,
-                    decoration: const InputDecoration(
-                      hintText: "Container Name",
-                    ),
-                    maxLines: 1,
-                  ),
-                  const Gap(12),
-                ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child:
+                      !_updateExisting
+                          ? Column(
+                            children: [
+                              TextFormField(
+                                controller: _nameCtrl,
+                                validator: _validateName,
+                                decoration: const InputDecoration(
+                                  hintText: "Container Name",
+                                ),
+                                maxLines: 1,
+                              ),
+                              const Gap(12),
+                            ],
+                          )
+                          : const SizedBox.shrink(),
+                ),
 
                 // ── Username ──────────────────────────────────
                 TextFormField(
@@ -443,11 +454,11 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                 if (!_updateExisting) ...[
                   const Gap(12),
                   CategoryPicker(
-                    selectedCategory: _category,
+                    selectedCategories: _categories,
                     isAutoSuggested: !_categoryManuallySet,
                     onChanged:
-                        (cat) => setState(() {
-                          _category = cat;
+                        (cats) => setState(() {
+                          _categories = cats;
                           _categoryManuallySet = true;
                         }),
                   ),

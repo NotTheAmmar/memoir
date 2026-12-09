@@ -28,6 +28,10 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     setState(() => UserPreferences.backgroundEffect = effect);
   }
 
+  void _updateAnimateBackground(bool value) {
+    setState(() => UserPreferences.animateBackground = value);
+  }
+
   void _updateCompactVault(bool value) {
     setState(() => UserPreferences.compactVault = value);
   }
@@ -232,21 +236,41 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             const Gap(20),
             const RetroSectionHeader("Background Texture"),
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final MemoirBackgroundEffect effect
-                        in MemoirBackgroundEffect.values)
-                      ChoiceChip(
-                        label: Text(effect.label),
-                        selected: UserPreferences.backgroundEffect == effect,
-                        onSelected: (_) => _updateBackgroundEffect(effect),
-                      ),
-                  ],
-                ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final MemoirBackgroundEffect effect
+                            in MemoirBackgroundEffect.values)
+                          ChoiceChip(
+                            label: Text(effect.label),
+                            selected:
+                                UserPreferences.backgroundEffect == effect,
+                            onSelected: (_) => _updateBackgroundEffect(effect),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text("Animate Background"),
+                    subtitle: const Text(
+                      "Subtle ambient motion across textured backdrops",
+                    ),
+                    value: UserPreferences.animateBackground,
+                    onChanged:
+                        UserPreferences.backgroundEffect ==
+                                MemoirBackgroundEffect.none
+                            ? null
+                            : _updateAnimateBackground,
+                  ),
+                ],
               ),
             ),
             const Gap(20),

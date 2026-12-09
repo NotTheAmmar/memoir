@@ -80,6 +80,13 @@ class ContainerList extends StatelessWidget {
     return null;
   }
 
+  String _formatCategoryBadge(List<String> categories) {
+    if (categories.length <= 2) {
+      return categories.map((c) => c.toUpperCase()).join(' · ');
+    }
+    return '${categories.first.toUpperCase()} +${categories.length - 1}';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (containers.isEmpty) {
@@ -148,10 +155,10 @@ class ContainerList extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (container.category.isNotEmpty) ...[
+                            if (container.categories.isNotEmpty) ...[
                               const Gap(8),
                               Text(
-                                container.category.toUpperCase(),
+                                _formatCategoryBadge(container.categories),
                                 style: context.textTheme.labelSmall?.copyWith(
                                   fontSize: 10,
                                   color: context.colorScheme.primary,

@@ -35,7 +35,7 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
   Color _passwordStatusColor = Colors.grey;
   bool _isNameDuplicate = false;
   List<String> _linkedSites = [];
-  String _category = '';
+  List<String> _categories = [];
   bool _categoryManuallySet = false;
 
   @override
@@ -79,13 +79,13 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
 
   void _updateSuggestedCategory() {
     if (_categoryManuallySet) return;
-    final String suggested = ContainerCategories.suggest(
+    final List<String> suggested = ContainerCategories.suggestList(
       name: _nameCtrl.text,
       url: _urlCtrl.text,
       linkedSites: _linkedSites,
     );
-    if (suggested != _category) {
-      setState(() => _category = suggested);
+    if (suggested.join('|') != _categories.join('|')) {
+      setState(() => _categories = suggested);
     }
   }
 
@@ -123,7 +123,7 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
         notes: _notesCtrl.text.trim(),
         faviconUrl: faviconUrl,
         linkedSites: _linkedSites,
-        category: _category,
+        categories: _categories,
       ).then((_) {
         if (!mounted) return;
         context.navigator.pop(true);
@@ -267,11 +267,11 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: CategoryPicker(
-                      selectedCategory: _category,
+                      selectedCategories: _categories,
                       isAutoSuggested: !_categoryManuallySet,
                       onChanged:
-                          (cat) => setState(() {
-                            _category = cat;
+                          (cats) => setState(() {
+                            _categories = cats;
                             _categoryManuallySet = true;
                           }),
                     ),

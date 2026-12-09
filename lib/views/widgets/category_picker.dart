@@ -5,21 +5,21 @@ import 'package:memoir/extensions.dart';
 import 'package:memoir/models/category.dart';
 import 'package:memoir/services/user_preferences.dart';
 
-/// Compact horizontal category selector with built-in presets,
+/// Compact horizontal multi-category selector with built-in presets,
 /// user-defined custom categories, and optional auto-suggestion indicator.
 class CategoryPicker extends StatefulWidget {
-  /// Currently selected category name (`''` for uncategorized)
-  final String selectedCategory;
+  /// Currently selected category names (empty list for uncategorized)
+  final List<String> selectedCategories;
 
-  /// Whether [selectedCategory] was pre-filled automatically
+  /// Whether [selectedCategories] were pre-filled automatically
   final bool isAutoSuggested;
 
-  /// Called when the user selects or clears a category
-  final ValueChanged<String> onChanged;
+  /// Called when the user selects or deselects categories
+  final ValueChanged<List<String>> onChanged;
 
   const CategoryPicker({
     super.key,
-    required this.selectedCategory,
+    required this.selectedCategories,
     required this.onChanged,
     this.isAutoSuggested = false,
   });
@@ -61,15 +61,29 @@ class _CategoryPickerState extends State<CategoryPicker> {
     if (entered == null) return;
     final String normalized = UserPreferences.addCustomCategory(entered);
     if (normalized.isEmpty || !mounted) return;
+    final List<String> updated = ContainerCategories.normalizeList([
+      ...widget.selectedCategories,
+      normalized,
+    ]);
     setState(() {});
-    widget.onChanged(normalized);
+    widget.onChanged(updated);
+  }
+
+  void _toggleCategory(String category, bool selected) {
+    final List<String> next = List<String>.of(widget.selectedCategories);
+    if (selected) {
+      next.add(category);
+    } else {
+      next.removeWhere((c) => c.toLowerCase() == category.toLowerCase());
+    }
+    widget.onChanged(ContainerCategories.normalizeList(next));
   }
 
   @override
   Widget build(BuildContext context) {
     final List<String> options = ContainerCategories.availableCategories(
       customCategories: UserPreferences.customCategories,
-      containerCategories: [widget.selectedCategory],
+      containerCategories: widget.selectedCategories,
     );
 
     return Column(
@@ -77,9 +91,9 @@ class _CategoryPickerState extends State<CategoryPicker> {
       children: [
         Row(
           children: [
-            Text('Category', style: context.textTheme.labelLarge),
+            Text('Categories', style: context.textTheme.labelLarge),
             if (widget.isAutoSuggested &&
-                widget.selectedCategory.isNotEmpty) ...[
+                widget.selectedCategories.isNotEmpty) ...[
               const Gap(8),
               Text(
                 'Suggested',
@@ -98,14 +112,12 @@ class _CategoryPickerState extends State<CategoryPicker> {
             scrollDirection: Axis.horizontal,
             children: [
               for (final String category in options) ...[
-                ChoiceChip(
+                FilterChip(
                   label: Text(category),
-                  selected:
-                      widget.selectedCategory.toLowerCase() ==
-                      category.toLowerCase(),
-                  onSelected: (selected) {
-                    widget.onChanged(selected ? category : '');
-                  },
+                  selected: widget.selectedCategories.any(
+                    (c) => c.toLowerCase() == category.toLowerCase(),
+                  ),
+                  onSelected: (selected) => _toggleCategory(category, selected),
                 ),
                 const Gap(6),
               ],

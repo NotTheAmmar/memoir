@@ -175,10 +175,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      await tester.tap(find.byTooltip('Options'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.tap(find.text('Edit').last);
+      final Finder editButton = find.text('Edit');
+      await tester.ensureVisible(editButton);
+      await tester.tap(editButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 

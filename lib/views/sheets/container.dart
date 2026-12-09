@@ -82,31 +82,6 @@ class _ContainerSheetState extends State<ContainerSheet> {
     });
   }
 
-  List<PopupMenuItem> _getMenuItems(BuildContext context) {
-    return [
-      PopupMenuItem(
-        onTap: () => _showEditContainerPage(context),
-        child: const Row(
-          children: [
-            FaIcon(FontAwesomeIcons.penRuler, size: 15),
-            Gap(14),
-            Text("Edit"),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        onTap: () => _showConfirmDialog(context),
-        child: const Row(
-          children: [
-            FaIcon(FontAwesomeIcons.trashCan, size: 15),
-            Gap(14),
-            Text("Delete"),
-          ],
-        ),
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final my.Container c = widget.container;
@@ -193,12 +168,16 @@ class _ContainerSheetState extends State<ContainerSheet> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (c.category.isNotEmpty) ...[
+                      if (c.categories.isNotEmpty) ...[
                         const Gap(8),
-                        Text(
-                          "[${c.category.toUpperCase()}]",
-                          style: context.textTheme.labelSmall?.copyWith(
-                            color: context.colorScheme.primary,
+                        Flexible(
+                          child: Text(
+                            "[${c.categories.map((e) => e.toUpperCase()).join(' · ')}]",
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: context.colorScheme.primary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -220,7 +199,6 @@ class _ContainerSheetState extends State<ContainerSheet> {
                 ],
               ),
             ),
-            PopupMenuButton(tooltip: 'Options', itemBuilder: _getMenuItems),
           ],
         ),
         const Gap(16),
@@ -273,43 +251,58 @@ class _ContainerSheetState extends State<ContainerSheet> {
                     ),
                   ),
                 ),
-                if (_linkedSitesExpanded) ...[
-                  const Divider(),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final String site in c.linkedSites)
-                            InstalledAppsCache.looksLikePackageName(site)
-                                ? Chip(
-                                  avatar: AppIconWidget(
-                                    packageName: site,
-                                    size: 18,
-                                  ),
-                                  label: AppPillLabel(packageName: site),
-                                )
-                                : Chip(
-                                  avatar: FaviconWidget(
-                                    faviconUrl:
-                                        FaviconWidget.faviconUrlFromDomain(
-                                          site,
-                                        ),
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    site,
-                                    style: context.textTheme.bodySmall,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child:
+                      _linkedSitesExpanded
+                          ? Column(
+                            children: [
+                              const Divider(),
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final String site in c.linkedSites)
+                                        InstalledAppsCache.looksLikePackageName(
+                                              site,
+                                            )
+                                            ? Chip(
+                                              avatar: AppIconWidget(
+                                                packageName: site,
+                                                size: 18,
+                                              ),
+                                              label: AppPillLabel(
+                                                packageName: site,
+                                              ),
+                                            )
+                                            : Chip(
+                                              avatar: FaviconWidget(
+                                                faviconUrl:
+                                                    FaviconWidget.faviconUrlFromDomain(
+                                                      site,
+                                                    ),
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                site,
+                                                style:
+                                                    context.textTheme.bodySmall,
+                                              ),
+                                            ),
+                                    ],
                                   ),
                                 ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                              ),
+                            ],
+                          )
+                          : const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
@@ -348,32 +341,64 @@ class _ContainerSheetState extends State<ContainerSheet> {
                     ),
                   ),
                 ),
-                if (_notesExpanded) ...[
-                  const Divider(),
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SelectableText(
-                        c.notes,
-                        style: context.textTheme.bodyMedium,
-                      ),
-                    ),
-                  ),
-                ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child:
+                      _notesExpanded
+                          ? Column(
+                            children: [
+                              const Divider(),
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SelectableText(
+                                    c.notes,
+                                    style: context.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                          : const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
         ],
 
         const Gap(16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => _showEditContainerPage(context),
-            icon: const FaIcon(FontAwesomeIcons.penRuler, size: 14),
-            label: const Text("Edit Entry"),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _showConfirmDialog(context),
+                style: ButtonStyle(
+                  foregroundColor: const WidgetStatePropertyAll(
+                    MemoirTokens.errorRed,
+                  ),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(
+                      color: MemoirTokens.errorRed.withValues(alpha: 0.45),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                icon: const FaIcon(FontAwesomeIcons.trashCan, size: 14),
+                label: const Text("Delete"),
+              ),
+            ),
+            const Gap(12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _showEditContainerPage(context),
+                icon: const FaIcon(FontAwesomeIcons.penRuler, size: 14),
+                label: const Text("Edit"),
+              ),
+            ),
+          ],
         ),
         const Gap(6),
       ],

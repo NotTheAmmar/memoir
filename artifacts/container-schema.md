@@ -24,7 +24,7 @@ Source of truth:
 | `notes` | `TEXT` | `NOT NULL DEFAULT ''` | **Encrypted** (when non-empty) | Free-form notes (recovery codes, etc.) |
 | `favicon_url` | `TEXT` | `NOT NULL DEFAULT ''` | Plaintext | Favicon URL derived from `url` |
 | `linked_sites` | `TEXT` | `NOT NULL DEFAULT '[]'` | Plaintext JSON array | Websites/package names where this account is used to sign in |
-| `category` | `TEXT` | `NOT NULL DEFAULT ''` | Plaintext | Optional category label (`''` = uncategorized) |
+| `category` | `TEXT` | `NOT NULL DEFAULT ''` | Plaintext | Category label or JSON array (`''` = uncategorized; e.g. `"Dev"` or `["Dev","Apps"]`) |
 
 ### Encryption-at-Rest Details
 - **Key derivation:** Master password -> Argon2id (`parallelism: 4`, `memory: 32 MiB`, `iterations: 3`, `hashLength: 32`, random 16-byte `vaultSalt`) -> 256-bit AES key stored in `EncryptedSharedPreferences`.
@@ -56,7 +56,8 @@ Source of truth:
 - `String notes` (default `''`)
 - `String faviconUrl` (default `''`)
 - `List<String> linkedSites` (unmodifiable, default `const []`)
-- `String category` (default `''`)
+- `List<String> categories` (unmodifiable, default `const []`, encoded into SQLite `category` column via `ContainerCategories.encode` / `decode`)
+- `String category` (convenience getter returning `categories.first` or `''`)
 
 ---
 
@@ -75,11 +76,12 @@ Exported backups serialize a JSON array of decrypted `Container` objects (exclud
   "notes": "",
   "favicon_url": "https://www.google.com/s2/favicons?domain=google.com&sz=64",
   "linked_sites": ["figma.com", "com.spotify.music"],
+  "categories": ["Email", "Websites"],
   "category": "Email"
 }
 ```
 
-Restore (`backup_restore.dart`) defaults missing optional fields (`username`, `email`, `phone`, `url`, `notes`, `favicon_url`, `linked_sites`) and auto-suggests `category` via `ContainerCategories.suggest` when importing older v1–v4 backups that lack a `category` key.
+Restore (`backup_restore.dart`) defaults missing optional fields (`username`, `email`, `phone`, `url`, `notes`, `favicon_url`, `linked_sites`) and auto-suggests `categories` via `ContainerCategories.suggestList` when importing older v1–v4 backups that lack `categories`/`category` keys.
 
 ---
 
@@ -90,5 +92,5 @@ Restore (`backup_restore.dart`) defaults missing optional fields (`username`, `e
 3. **Autofill Priority (`SQLite.findMatchingContainers`):**
    - **Direct matches:** `url` matches any `webDomains` or `packageNames`.
    - **Linked matches:** Any entry in `linked_sites` matches (`PwDataset` labeled `<name> (Linked)`).
-   - **Fallback:** Up to 10 containers (`LIMIT 10`) if no direct or linked match exists.
+   - **No-match behavior:** If neither direct nor linked matches exist, returns no credential datasets so Android displays only **"Choose another credential"** (opening `PickCredentialSheet`).
 4. **Field Fill Mapping:** `Email` fields receive `email` (fallback `username`), `Phone` fields receive `phone` (fallback `username`), and `UserName` fields receive `username` (fallback `email`, then `phone`).

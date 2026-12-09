@@ -1,3 +1,5 @@
+import 'package:memoir/models/category.dart';
+
 /// Stores Credential Information for a single account
 class Container {
   /// Unique Identifier
@@ -45,15 +47,14 @@ class Container {
   /// (e.g., OAuth / "Sign in with Google"). Stored as plaintext JSON list.
   final List<String> _linkedSites;
 
-  /// Optional category label (e.g., "Finance", "Social", or custom name).
+  /// Category labels (e.g., `["Dev", "Apps"]` or custom names).
   ///
-  /// Stored as plaintext in SQLite; empty string means uncategorized.
-  final String _category;
+  /// Stored in SQLite's `category` column; empty list means uncategorized.
+  final List<String> _categories;
 
-  /// Creates a [Container] with all credential fields
+  /// Creates a [Container] with all credential fields.
   ///
-  /// New fields ([username], [email], [phone], [url], [notes], [faviconUrl],
-  /// [linkedSites], [category]) default to empty values for backward compatibility.
+  /// Accepts either [categories] (multi-category) or legacy single [category].
   Container({
     required int id,
     required String name,
@@ -65,6 +66,7 @@ class Container {
     String notes = '',
     String faviconUrl = '',
     List<String> linkedSites = const [],
+    List<String> categories = const [],
     String category = '',
   }) : _id = id,
        _name = name,
@@ -76,7 +78,13 @@ class Container {
        _notes = notes,
        _faviconUrl = faviconUrl,
        _linkedSites = List.unmodifiable(linkedSites),
-       _category = category.trim();
+       _categories = List.unmodifiable(
+         ContainerCategories.normalizeList(
+           categories.isNotEmpty
+               ? categories
+               : (category.trim().isNotEmpty ? [category] : const []),
+         ),
+       );
 
   /// Unique Identifier for Container
   int get id => _id;
@@ -108,8 +116,11 @@ class Container {
   /// Linked websites or package names where this account is used to log in
   List<String> get linkedSites => _linkedSites;
 
-  /// Optional category label for [name] (`''` if uncategorized)
-  String get category => _category;
+  /// Assigned category labels for [name] (empty list if uncategorized)
+  List<String> get categories => _categories;
+
+  /// Primary category label for [name] (`''` if uncategorized)
+  String get category => _categories.isEmpty ? '' : _categories.first;
 
   /// JSON representation of Container
   ///
@@ -124,6 +135,7 @@ class Container {
     'notes': _notes,
     'favicon_url': _faviconUrl,
     'linked_sites': _linkedSites,
-    'category': _category,
+    'categories': _categories,
+    'category': category,
   };
 }

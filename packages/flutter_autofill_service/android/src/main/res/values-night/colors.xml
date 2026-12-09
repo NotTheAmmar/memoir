@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="memoir_autofill_surface">#FF1A1C21</color>
+    <color name="memoir_autofill_border">#FF2C2F38</color>
+    <color name="memoir_autofill_ink">#FFF2EFE9</color>
+    <color name="memoir_autofill_muted">#FF9CA0AB</color>
+    <color name="memoir_autofill_accent">#FFFF6B35</color>
+</resources>

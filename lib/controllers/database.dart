@@ -222,7 +222,7 @@ abstract final class SQLite {
           encNotes.isNotEmpty ? await Encryptor.decryptPassword(encNotes) : '',
       faviconUrl: (container['favicon_url'] as String?) ?? '',
       linkedSites: _parseLinkedSites(container['linked_sites']),
-      category: (container['category'] as String?) ?? '',
+      categories: ContainerCategories.decode(container['category']),
     );
   }
 
@@ -378,7 +378,7 @@ abstract final class SQLite {
     String notes = '',
     String faviconUrl = '',
     List<String> linkedSites = const [],
-    String category = '',
+    List<String> categories = const [],
   }) async {
     final String encUsername =
         username.isNotEmpty ? await Encryptor.encryptPassword(username) : '';
@@ -389,7 +389,9 @@ abstract final class SQLite {
     final String encPassword = await Encryptor.encryptPassword(password);
     final String encNotes =
         notes.isNotEmpty ? await Encryptor.encryptPassword(notes) : '';
-    final String normalizedCategory = ContainerCategories.normalize(category);
+    final List<String> normalizedCategories = ContainerCategories.normalizeList(
+      categories,
+    );
 
     final int lastRowID = await _database.rawInsert(
       "INSERT INTO $_tableName(name, username, email, phone, password, url, notes, favicon_url, linked_sites, category) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -403,7 +405,7 @@ abstract final class SQLite {
         encNotes,
         faviconUrl,
         jsonEncode(_normalizeLinkedSites(linkedSites)),
-        normalizedCategory,
+        ContainerCategories.encode(normalizedCategories),
       ],
     );
 
@@ -418,7 +420,7 @@ abstract final class SQLite {
         notes: notes,
         faviconUrl: faviconUrl,
         linkedSites: linkedSites,
-        category: normalizedCategory,
+        categories: normalizedCategories,
       );
     }
   }
@@ -671,7 +673,7 @@ abstract final class SQLite {
         encNotes,
         container.faviconUrl,
         jsonEncode(_normalizeLinkedSites(container.linkedSites)),
-        ContainerCategories.normalize(container.category),
+        ContainerCategories.encode(container.categories),
         container.id,
       ],
     );

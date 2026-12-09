@@ -21,6 +21,7 @@ void main() {
     UserPreferences.themeMode = ThemeMode.system;
     UserPreferences.accentColor = MemoirAccent.tangerine;
     UserPreferences.backgroundEffect = MemoirBackgroundEffect.dots;
+    UserPreferences.animateBackground = true;
     UserPreferences.compactVault = false;
   });
 
@@ -59,26 +60,37 @@ void main() {
       );
 
       await tester.tap(find.text('Dark'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(UserPreferences.themeMode, ThemeMode.dark);
 
       await tester.tap(find.text('Cobalt Tape'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(UserPreferences.accentColor, MemoirAccent.cobalt);
 
       final Finder gridChip = find.text('Fine Grid');
       await tester.ensureVisible(gridChip);
       await tester.tap(gridChip);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(UserPreferences.backgroundEffect, MemoirBackgroundEffect.grid);
+
+      final Finder animateTile = find.text('Animate Background');
+      await tester.ensureVisible(animateTile);
+      await tester.tap(animateTile);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(UserPreferences.animateBackground, isFalse);
 
       final Finder compactTile = find.text('Compact Vault Rows');
       await tester.ensureVisible(compactTile);
       await tester.tap(compactTile);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(UserPreferences.compactVault, isTrue);
 
-      expect(notifications, 4);
+      expect(notifications, 5);
     },
   );
 }

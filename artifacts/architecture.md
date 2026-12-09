@@ -29,15 +29,16 @@ Memoir separates normal app launches from Android Autofill overlays to avoid bla
    - Extends `FlutterActivity` with `AutofillTheme` (`Theme.Translucent.NoTitleBar`), `BackgroundMode.transparent`, `launchMode="standard"`, and `excludeFromRecents="true"`.
    - Reuses a cached `FlutterEngine` (`autofill_engine` via `FlutterEngineCache`) and notifies Dart of subsequent intents over `com.vaultasic.memoir/autofill_host` so repeated autofill triggers avoid cold-start lag.
    - Initializes only `.env`, `SQLite`, and `UserPreferences` once, mounting `AutofillCoordinatorApp` (`SizedBox.shrink()` when idle):
-     - `/autofill`: `AutofillHandler.handleCurrentFillRequest()` resolves direct URL matches first, then `linkedSites` matches (`<Name> (Linked)`), then up to 10 fallback containers (`LIMIT 10`), and finishes the activity (skipping any target in `UserPreferences.autofillBlockedTargets`).
-     - `/autofill_select`: Switches `AutofillCoordinatorApp` to `PickCredentialSheet` (with optional *"Link to \<site\>"* toggle and inline **"Generate & Fill Password"** generator) -> `resultWithDataset`.
-     - `/autofill_save`: Switches `AutofillCoordinatorApp` to `SaveCredentialSheet` (supports saving new credentials with auto-suggested category, updating an existing matching container, or adding the site/app to the autofill blocklist via *"Never ask"*) -> `onSaveComplete`. Skips prompting if no non-empty password was captured or the target is blocked.
+     - `/autofill`: `AutofillHandler.handleCurrentFillRequest()` resolves direct URL matches first, then `linkedSites` matches (`<Name> (Linked)`), or returns empty datasets when unmatched so only *"Choose another credential"* appears (skipping any target in `UserPreferences.autofillBlockedTargets`).
+     - `/autofill_select`: Switches `AutofillCoordinatorApp` to `PickCredentialSheet` (with optional *"Link to \<site\>"* toggle and inline **"Generate & Fill Password"** generator) -> `resultWithDataset` (`EXTRA_AUTHENTICATION_RESULT`).
+     - `/autofill_save`: Switches `AutofillCoordinatorApp` to `SaveCredentialSheet` (supports saving new credentials with auto-suggested categories, updating an existing matching container, or adding the site/app to the autofill blocklist via *"Never ask"*) -> `onSaveComplete`. Skips prompting if no non-empty password was captured or the target is blocked.
    - Wrapped in `try/catch` with `AutofillHandler.cancelOrFinish()` so `AutofillActivity` always finishes cleanly.
 
 ## Vendored Autofill Plugin
 
 `packages/flutter_autofill_service` is vendored from `flutter_autofill_service` 0.21.0 with Android fixes:
-- Web HTML heuristics in `FlutterAutofillService.kt` (`type="email"`, `autocomplete`, `id`, `name`, `placeholder`, blocking non-text/search inputs, tightened `passwordHints`, and exact `InputType` variation matching).
+- Web HTML heuristics in `FlutterAutofillService.kt` (`type="email"`, `autocomplete`, `id`, `name`, `placeholder`, blocking non-text/search inputs, tightened `passwordHints`, and exact `InputType` variation matching), Soul Browser support + URL-bar host fallback in `AssistStructureParser.kt`, and `resultWithDataset` returning under `EXTRA_AUTHENTICATION_RESULT` with focused-field priority across Android 12+.
+- Retro-minimal native autofill dropdown layouts (`multidataset_service_entry_item.xml`, `multidataset_service_list_item.xml`, `autofill_item_bg.xml`) and Signal Tangerine vectors (`ic_memoir_lock.xml`, `ic_memoir_pick.xml`).
 - Safe `onSaveRequest` text extraction, fallback field lookup, blank-password save suppression (preventing false-positive save prompts on non-password inputs), and native `AutofillPreferenceStore.blockedTargets` enforcement on fill/save.
 - Fixed swapped `usernameId`/`passwordId` destructuring, `SaveInfo` gating (`allowDelayedUserOnly` only when a sign-in username/email field is detected), `resultWithDataset` skipping empty fields so password-only generation preserves already-typed usernames/emails, `onSaveComplete` finishing the activity, and `cancelAutofill` / null-structure activity teardown in `FlutterAutofillPlugin.kt`.
 

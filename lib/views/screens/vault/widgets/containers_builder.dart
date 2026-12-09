@@ -41,7 +41,9 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
 
     if (_selectedCategory != null) {
       final bool stillHasCategory = widget.containers.any(
-        (c) => c.category.toLowerCase() == _selectedCategory!.toLowerCase(),
+        (c) => c.categories.any(
+          (cat) => cat.toLowerCase() == _selectedCategory!.toLowerCase(),
+        ),
       );
       if (!stillHasCategory) _selectedCategory = null;
     }
@@ -63,10 +65,14 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
     bool hasUncategorized = false;
 
     for (final my.Container c in widget.containers) {
-      if (c.category.isEmpty) {
+      if (c.categories.isEmpty) {
         hasUncategorized = true;
-      } else if (seen.add(c.category.toLowerCase())) {
-        named.add(c.category);
+      } else {
+        for (final String category in c.categories) {
+          if (seen.add(category.toLowerCase())) {
+            named.add(category);
+          }
+        }
       }
     }
 
@@ -81,9 +87,13 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
     final String query = _searchCtrl.text.trim().toLowerCase();
     return widget.containers.where((container) {
       if (_selectedCategory != null) {
-        if (container.category.toLowerCase() !=
-            _selectedCategory!.toLowerCase()) {
-          return false;
+        if (_selectedCategory!.isEmpty) {
+          if (container.categories.isNotEmpty) return false;
+        } else {
+          final bool hasMatch = container.categories.any(
+            (cat) => cat.toLowerCase() == _selectedCategory!.toLowerCase(),
+          );
+          if (!hasMatch) return false;
         }
       }
 
@@ -93,7 +103,7 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
           container.email.toLowerCase().contains(query) ||
           container.phone.toLowerCase().contains(query) ||
           container.url.toLowerCase().contains(query) ||
-          container.category.toLowerCase().contains(query) ||
+          container.categories.any((c) => c.toLowerCase().contains(query)) ||
           container.linkedSites.any((s) => s.toLowerCase().contains(query));
     }).toList();
   }
@@ -194,9 +204,17 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
           ),
         ),
         Expanded(
-          child: ContainerList(
-            containers: filteredContainers,
-            refreshList: widget.refreshContainers,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: ContainerList(
+              key: ValueKey<String>(
+                '${_selectedCategory ?? 'all'}_${_searchCtrl.text}_${filteredContainers.length}',
+              ),
+              containers: filteredContainers,
+              refreshList: widget.refreshContainers,
+            ),
           ),
         ),
       ],

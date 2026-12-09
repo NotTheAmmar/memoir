@@ -9,6 +9,9 @@ abstract final class StorageKey {
   /// Selected subtle background pattern effect
   static const String backgroundEffect = "backgroundEffect";
 
+  /// Whether the background texture effect gently animates
+  static const String animateBackground = "animateBackground";
+
   /// Whether vault rows use compact vertical spacing
   static const String compactVault = "compactVault";
 

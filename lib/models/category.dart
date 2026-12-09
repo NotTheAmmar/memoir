@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:memoir/services/installed_apps_cache.dart';
 
 /// Built-in categories, custom-category merging, and offline keyword-based
@@ -189,6 +191,54 @@ abstract final class ContainerCategories {
     return trimmed;
   }
 
+  /// Normalizes, trims, and deduplicates [rawCategories] case-insensitively.
+  static List<String> normalizeList(Iterable<String> rawCategories) {
+    final Set<String> seen = {};
+    final List<String> result = [];
+    for (final String item in rawCategories) {
+      final String normalized = normalize(item);
+      if (normalized.isEmpty) continue;
+      if (seen.add(normalized.toLowerCase())) {
+        result.add(normalized);
+      }
+    }
+    return result;
+  }
+
+  /// Decodes a persisted category value (legacy single string, JSON-encoded
+  /// array string, or `List<dynamic>`) into a normalized list of categories.
+  static List<String> decode(dynamic raw) {
+    if (raw == null) return const [];
+    if (raw is Iterable) {
+      return normalizeList(raw.map((e) => e.toString()));
+    }
+    if (raw is String) {
+      final String trimmed = raw.trim();
+      if (trimmed.isEmpty) return const [];
+      if (trimmed.startsWith('[')) {
+        try {
+          final dynamic parsed = jsonDecode(trimmed);
+          if (parsed is List) {
+            return normalizeList(parsed.map((e) => e.toString()));
+          }
+        } catch (_) {
+          // Fall through to single-label parsing
+        }
+      }
+      return normalizeList([trimmed]);
+    }
+    return const [];
+  }
+
+  /// Encodes [categories] into SQLite's `category` TEXT column while preserving
+  /// clean single-label strings for 0–1 item vaults and JSON arrays for multi.
+  static String encode(Iterable<String> categories) {
+    final List<String> normalized = normalizeList(categories);
+    if (normalized.isEmpty) return '';
+    if (normalized.length == 1) return normalized.first;
+    return jsonEncode(normalized);
+  }
+
   /// Combines [builtIn] categories with persisted [customCategories] and any
   /// extra category names found on existing containers, preserving order and
   /// deduplicating case-insensitively.
@@ -215,11 +265,9 @@ abstract final class ContainerCategories {
     return result;
   }
 
-  /// Suggests a built-in category from a container's [name], [url], or
-  /// [linkedSites] using offline keyword and structural heuristics.
-  ///
-  /// Returns `''` when no confident match can be inferred.
-  static String suggest({
+  /// Suggests one or more built-in categories from a container's [name],
+  /// [url], and [linkedSites] using offline keyword and structural heuristics.
+  static List<String> suggestList({
     String name = '',
     String url = '',
     List<String> linkedSites = const [],
@@ -227,33 +275,47 @@ abstract final class ContainerCategories {
     final String haystack =
         <String>[name, url, ...linkedSites].join(' ').toLowerCase();
 
-    if (haystack.trim().isEmpty) return '';
+    if (haystack.trim().isEmpty) return const [];
 
+    final List<String> suggested = [];
     for (final MapEntry<String, List<String>> entry in _keywordRules.entries) {
       for (final String keyword in entry.value) {
         if (haystack.contains(keyword)) {
-          return entry.key;
+          suggested.add(entry.key);
+          break;
         }
       }
     }
 
-    final String trimmedUrl = url.trim();
-    if (trimmedUrl.isNotEmpty) {
-      if (InstalledAppsCache.looksLikePackageName(trimmedUrl)) {
-        return 'Apps';
-      }
-      if (trimmedUrl.contains('.')) {
-        return 'Websites';
-      }
+    final List<String> targets = [
+      if (url.trim().isNotEmpty) url.trim(),
+      ...linkedSites.map((s) => s.trim()).where((s) => s.isNotEmpty),
+    ];
+
+    if (targets.any(InstalledAppsCache.looksLikePackageName)) {
+      suggested.add('Apps');
+    }
+    if (targets.any(
+      (site) =>
+          !InstalledAppsCache.looksLikePackageName(site) && site.contains('.'),
+    )) {
+      suggested.add('Websites');
     }
 
-    if (linkedSites.any(InstalledAppsCache.looksLikePackageName)) {
-      return 'Apps';
-    }
-    if (linkedSites.any((site) => site.contains('.'))) {
-      return 'Websites';
-    }
+    return normalizeList(suggested);
+  }
 
-    return '';
+  /// Convenience single-category suggestion returning the primary match or `''`.
+  static String suggest({
+    String name = '',
+    String url = '',
+    List<String> linkedSites = const [],
+  }) {
+    final List<String> list = suggestList(
+      name: name,
+      url: url,
+      linkedSites: linkedSites,
+    );
+    return list.isEmpty ? '' : list.first;
   }
 }

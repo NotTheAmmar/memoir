@@ -251,88 +251,99 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
           const Gap(8),
 
           // ── Generate Password Action / Panel ────────────────
-          if (!_showGenerator)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                onPressed: _generateNewPassword,
-                icon: const FaIcon(FontAwesomeIcons.dice, size: 15),
-                label: const Text("Generate & Fill Password"),
-              ),
-            )
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Generated Password",
-                          style: context.textTheme.labelLarge,
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: "Preferences",
-                          onPressed: _openGeneratorPreferences,
-                          icon: const FaIcon(
-                            FontAwesomeIcons.sliders,
-                            size: 14,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: "Regenerate",
-                          onPressed: _generateNewPassword,
-                          icon: const FaIcon(
-                            FontAwesomeIcons.arrowsRotate,
-                            size: 14,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: "Copy",
-                          onPressed: _copyGeneratedPassword,
-                          icon: const FaIcon(
-                            FontAwesomeIcons.solidCopy,
-                            size: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SelectableText(
-                      _generatedPassword,
-                      style: context.textTheme.bodyLarge?.copyWith(
-                        fontFamily: MemoirTokens.monoFont,
-                      ),
-                    ),
-                    const Gap(4),
-                    Builder(
-                      builder: (_) {
-                        final (status, color) = PasswordGenerator.getStatus(
-                          _generatedPassword,
-                        );
-                        return Text(
-                          status,
-                          style: context.textTheme.bodySmall?.copyWith(
-                            color: color,
-                          ),
-                        );
-                      },
-                    ),
-                    const Gap(12),
-                    SizedBox(
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child:
+                !_showGenerator
+                    ? SizedBox(
                       width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _fillGeneratedPassword,
-                        icon: const FaIcon(FontAwesomeIcons.key, size: 14),
-                        label: const Text("Fill Password"),
+                      child: FilledButton.tonalIcon(
+                        onPressed: _generateNewPassword,
+                        icon: const FaIcon(FontAwesomeIcons.dice, size: 15),
+                        label: const Text("Generate & Fill Password"),
+                      ),
+                    )
+                    : Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  "Generated Password",
+                                  style: context.textTheme.labelLarge,
+                                ),
+                                const Spacer(),
+                                IconButton(
+                                  tooltip: "Preferences",
+                                  onPressed: _openGeneratorPreferences,
+                                  icon: const FaIcon(
+                                    FontAwesomeIcons.sliders,
+                                    size: 14,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: "Regenerate",
+                                  onPressed: _generateNewPassword,
+                                  icon: const FaIcon(
+                                    FontAwesomeIcons.arrowsRotate,
+                                    size: 14,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: "Copy",
+                                  onPressed: _copyGeneratedPassword,
+                                  icon: const FaIcon(
+                                    FontAwesomeIcons.solidCopy,
+                                    size: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SelectableText(
+                              _generatedPassword,
+                              style: context.textTheme.bodyLarge?.copyWith(
+                                fontFamily: MemoirTokens.monoFont,
+                              ),
+                            ),
+                            const Gap(4),
+                            Builder(
+                              builder: (_) {
+                                final (
+                                  status,
+                                  color,
+                                ) = PasswordGenerator.getStatus(
+                                  _generatedPassword,
+                                );
+                                return Text(
+                                  status,
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: color,
+                                  ),
+                                );
+                              },
+                            ),
+                            const Gap(12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _fillGeneratedPassword,
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.key,
+                                  size: 14,
+                                ),
+                                label: const Text("Fill Password"),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+          ),
           const Gap(12),
 
           // ── Container List ─────────────────────────────────

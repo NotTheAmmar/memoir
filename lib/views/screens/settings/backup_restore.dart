@@ -239,18 +239,20 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
                 .toList() ??
             const [];
         final bool hasCategoryKey =
-            container is Map && container.containsKey('category');
-        final String category =
+            container is Map &&
+            (container.containsKey('categories') ||
+                container.containsKey('category'));
+        final List<String> categories =
             hasCategoryKey
-                ? ContainerCategories.normalize(
-                  (container['category'] as String?) ?? '',
+                ? ContainerCategories.decode(
+                  container['categories'] ?? container['category'],
                 )
-                : ContainerCategories.suggest(
+                : ContainerCategories.suggestList(
                   name: (container['name'] as String?) ?? '',
                   url: (container['url'] as String?) ?? '',
                   linkedSites: linkedSites,
                 );
-        if (category.isNotEmpty) {
+        for (final String category in categories) {
           UserPreferences.addCustomCategory(category);
         }
 
@@ -264,7 +266,7 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
           notes: container['notes'] ?? '',
           faviconUrl: container['favicon_url'] ?? '',
           linkedSites: linkedSites,
-          category: category,
+          categories: categories,
         );
       }
     });
