@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:memoir/controllers/database.dart';
@@ -135,8 +135,7 @@ class _LinkedSitesEditorState extends State<LinkedSitesEditor> {
                 controller: _siteCtrl,
                 decoration: InputDecoration(
                   hintText: "Additional website (e.g. x.com)",
-                  helperText:
-                      "Optional extra domains where this login works",
+                  helperText: "Optional extra domains where this login works",
                   helperStyle: context.textTheme.bodySmall?.copyWith(
                     color: Colors.grey,
                     fontSize: 11,

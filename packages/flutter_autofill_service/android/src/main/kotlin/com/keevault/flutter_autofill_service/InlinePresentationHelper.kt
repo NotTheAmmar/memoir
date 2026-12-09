@@ -48,7 +48,8 @@ object InlinePresentationHelper {
                         context: Context,
                         isPinned: Boolean,
                         @DrawableRes drawableId: Int = R.drawable.ic_person_24dp,
-                        tintIcon: Boolean = true): InlinePresentation? {
+                        tintIcon: Boolean = true,
+                        subtitle: String? = null): InlinePresentation? {
         if (Build.VERSION.SDK_INT < 30) {
             return null
         }
@@ -57,7 +58,7 @@ object InlinePresentationHelper {
         // we include a dummy one if none was supplied to us.
         @SuppressLint("UnspecifiedImmutableFlag")
         val chosenPendingIntent = getAttributionPendingIntent(pendingIntent, context)
-        val slice = createSlice(inlinePresentationSpec, if (!isPinned) text else null, null, drawableId, tintIcon, chosenPendingIntent, context)
+        val slice = createSlice(inlinePresentationSpec, if (!isPinned) text else null, if (!isPinned) subtitle else null, drawableId, tintIcon, chosenPendingIntent, context)
         return if (slice != null) {
             InlinePresentation(slice, inlinePresentationSpec, isPinned)
         } else null

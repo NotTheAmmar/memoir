@@ -119,9 +119,34 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             }
             // method available while we are handling an autofill request.
             "getAutofillMetadata" -> {
-                val metadata = lastIntent?.getStringExtra(
+                val baseMetadata = lastIntent?.getStringExtra(
                     AutofillMetadata.EXTRA_NAME
                 )?.let(AutofillMetadata.Companion::fromJsonString)
+                val structureParcel: AssistStructure? =
+                    activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
+                        ?: lastIntent?.extras?.getParcelable(
+                            AutofillManager.EXTRA_ASSIST_STRUCTURE
+                        )
+                val clientState: Bundle? =
+                    activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_CLIENT_STATE)
+                        ?: lastIntent?.extras?.getParcelable(
+                            AutofillManager.EXTRA_CLIENT_STATE
+                        )
+                val metadata = if (baseMetadata != null && structureParcel != null) {
+                    val initialFocusedId = clientState?.getParcelable<AutofillId>("focusedAutofillId")
+                    val formContext = AssistStructureParser(structureParcel, initialFocusedId).detectFormContext()
+                    baseMetadata.copy(
+                        focusedField = baseMetadata.focusedField ?: formContext.focusedField,
+                        isPasswordFieldFocused = baseMetadata.isPasswordFieldFocused ?: formContext.isPasswordFieldFocused,
+                        formKind = if (formContext.formKind != AutofillFormKind.unknown) {
+                            formContext.formKind.name
+                        } else {
+                            baseMetadata.formKind
+                        },
+                    )
+                } else {
+                    baseMetadata
+                }
                 logger.debug { "Got metadata: ${hideSensitiveMetadata(metadata)}" }
                 result.success(metadata?.toJson())
             }
@@ -138,6 +163,18 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     "autofill_mode"
                 )
                 result.success(mode == "/autofill_select")
+            }
+            "fillRequestedGenerate" -> {
+                val mode = lastIntent?.getStringExtra(
+                    "autofill_mode"
+                )
+                result.success(mode == "/autofill_generate")
+            }
+            "fillRequestedNever" -> {
+                val mode = lastIntent?.getStringExtra(
+                    "autofill_mode"
+                )
+                result.success(mode == "/autofill_never")
             }
             // Single dataset - must be sent only in response to an authenticated dataset request ("Use a different entry")
             "resultWithDataset" -> {
@@ -212,7 +249,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
     private fun hideSensitiveMetadata(metadata: AutofillMetadata?): String {
         if (metadata == null) return ""
-        return "names: ${metadata.packageNames}, domains: ${metadata.webDomains}, compatMode: ${metadata.saveInfo?.isCompatMode}"
+        return "names: ${metadata.packageNames}, domains: ${metadata.webDomains}, focused: ${metadata.focusedField}, formKind: ${metadata.formKind}, compatMode: ${metadata.saveInfo?.isCompatMode}"
     }
 
     private fun getDrawable(name: String): Int {
@@ -280,7 +317,9 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             return
         }
 
-        val structure = AssistStructureParser(structureParcel)
+        val initialFocusedId = clientState.getParcelable<AutofillId>("focusedAutofillId")
+        val structure = AssistStructureParser(structureParcel, initialFocusedId)
+        val formContext = structure.detectFormContext()
         var totalToReturn = 0
         val isManualRequest = clientState.getBoolean("isManualRequest", false)
         val focusedId = structure.focusedAutofillId
@@ -452,44 +491,24 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
                     ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
             logger.debug { "got activity $activityName" }
-            val startIntent = getStartIntent(
+            val selectAnotherDatasets = buildSelectAnotherDatasets(
+                structure = structure,
+                formContext = formContext,
+                activityName = activityName,
+                metaData = metaData,
+                selectAnotherEntryLabel = selectAnotherEntryLabel,
+                inlineRequest = inlineRequest,
+                isFillDialogRequest = isFillDialogRequest,
+                useModernApi = true,
+            )
+            selectAnotherDatasets.forEach { fillResponseBuilder.addDataset(it) }
+
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
                 activityName,
                 structure.packageNames,
                 structure.webDomains,
                 context,
-                "/autofill_select",
-                null
             )
-            val intentSender: IntentSender
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                intentSender = PendingIntent.getActivity(
-                    context,
-                    1231,
-                    startIntent,
-                    PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE
-                ).intentSender
-            } else {
-                @SuppressLint("UnspecifiedImmutableFlag")
-                intentSender = PendingIntent.getActivity(
-                    context,
-                    1231,
-                    startIntent,
-                    PendingIntent.FLAG_CANCEL_CURRENT
-                ).intentSender
-            }
-
-            val dataset =
-                selectAnotherEntryDataset(
-                    structure,
-                    metaData,
-                    selectAnotherEntryLabel,
-                    intentSender,
-                    inlineRequest,
-                    isFillDialogRequest
-                )
-            if (dataset != null) {
-                fillResponseBuilder.addDataset(dataset)
-            }
 
             val saveInfo = createSaveInfo(
                 clientState,
@@ -499,10 +518,12 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     emailId = autoFillIdEmailMatched,
                     phoneId = autoFillIdPhoneMatched,
                     passwordId = autoFillIdPasswordMatched,
-                )
+                ),
+                allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
+                neverIntentSender = neverIntentSender,
             )
 
-            if (dataset == null && totalToReturn <= 0 && saveInfo == null) {
+            if (selectAnotherDatasets.isEmpty() && totalToReturn <= 0 && saveInfo == null) {
                 resultWithNullDataset(result)
                 return
             }
@@ -617,33 +638,22 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
                     ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
             logger.debug { "got activity $activityName" }
-            val startIntent = getStartIntent(
+            val selectAnotherDatasets = buildSelectAnotherDatasets(
+                structure = structure,
+                formContext = formContext,
+                activityName = activityName,
+                metaData = metaData,
+                selectAnotherEntryLabel = selectAnotherEntryLabel,
+                useModernApi = false,
+            )
+            selectAnotherDatasets.forEach { fillResponseBuilder.addDataset(it) }
+
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
                 activityName,
                 structure.packageNames,
                 structure.webDomains,
                 context,
-                "/autofill_select",
-                null
             )
-            val intentSender: IntentSender
-            @SuppressLint("UnspecifiedImmutableFlag")
-            intentSender = PendingIntent.getActivity(
-                context,
-                1231,
-                startIntent,
-                PendingIntent.FLAG_CANCEL_CURRENT
-            ).intentSender
-
-            val dataset = selectAnotherEntryDatasetPreS(
-                structure,
-                metaData,
-                selectAnotherEntryLabel,
-                intentSender,
-            )
-
-            if (dataset != null) {
-                fillResponseBuilder.addDataset(dataset)
-            }
 
             val saveInfo = createSaveInfo(
                 clientState,
@@ -653,10 +663,12 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     emailId = autoFillIdEmailMatched,
                     phoneId = autoFillIdPhoneMatched,
                     passwordId = autoFillIdPasswordMatched,
-                )
+                ),
+                allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
+                neverIntentSender = neverIntentSender,
             )
 
-            if (dataset == null && totalToReturn <= 0 && saveInfo == null) {
+            if (selectAnotherDatasets.isEmpty() && totalToReturn <= 0 && saveInfo == null) {
                 resultWithNullDataset(result)
                 return
             }
@@ -678,14 +690,14 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
     private fun resultWithDataset(pwDataset: PwDataset, result: Result) {
         val structureParcel: AssistStructure? =
-            lastIntent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
-                ?: activity?.intent?.extras?.getParcelable(
+            activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
+                ?: lastIntent?.extras?.getParcelable(
                     AutofillManager.EXTRA_ASSIST_STRUCTURE
                 )
 
         val clientState: Bundle =
-            lastIntent?.extras?.getParcelable(AutofillManager.EXTRA_CLIENT_STATE)
-                ?: activity?.intent?.extras?.getParcelable(
+            activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_CLIENT_STATE)
+                ?: lastIntent?.extras?.getParcelable(
                     AutofillManager.EXTRA_CLIENT_STATE
                 ) ?: Bundle()
 
@@ -699,7 +711,9 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             result.success(false)
             return
         }
-        val structure = AssistStructureParser(structureParcel)
+        val initialFocusedId = clientState.getParcelable<AutofillId>("focusedAutofillId")
+        val structure = AssistStructureParser(structureParcel, initialFocusedId)
+        val focusedId = structure.focusedAutofillId
         logger.debug { "structure: $structure" }
         logger.info { "packageName: ${context.packageName}" }
 
@@ -715,10 +729,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             )
 
             // Ignore IMEs that only allow one item because we require at least two.
-            // We are returning a single dataset so maybe this restriction is not
-            // needed? but then again maybe it would be confusing for user to see their
-            // selected item come up in the keyboard only after picking a different
-            // entry so we use this as a proxy for when we need to disable IME integration
             val respondInline = maxInlineSuggestionCount >= 2
 
             val builder =
@@ -726,9 +736,41 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             builder.apply {
                 setId("test ${pwDataset.username} ${pwDataset.password} ${pwDataset.label}")
                 val filledAutofillIds = mutableSetOf<AutofillId>()
+
+                if (focusedId != null) {
+                    val focusedType = structure.fieldIds.entries
+                        .find { it.value.any { mf -> mf.autofillId == focusedId } }?.key
+                    if (focusedType != null) {
+                        val valueForFocused = pwDataset.valueForType(focusedType)
+                        if (valueForFocused.isNotBlank()) {
+                            val focusedField = structure.fieldIds[focusedType]
+                                ?.find { it.autofillId == focusedId }
+                            if (focusedField != null) {
+                                filledAutofillIds.add(focusedId)
+                                configureDataset(
+                                    pwDataset.label,
+                                    null,
+                                    respondInline,
+                                    isFillDialogRequest,
+                                    valueForFocused,
+                                    inlineRequest,
+                                    -1,
+                                    false,
+                                    focusedField,
+                                    pwDataset.displaySubtitle
+                                )
+                            }
+                        }
+                    }
+                }
+
                 structure.fieldIds.flatMap { entry ->
                     entry.value.map { entry.key to it }
                 }.sortedByDescending { it.second.heuristic.weight }.forEach allIds@{ (type, field) ->
+                    val autoFillValue = pwDataset.valueForType(type)
+                    if (autoFillValue.isEmpty()) {
+                        return@allIds
+                    }
                     val isNewAutofillId = filledAutofillIds.add(field.autofillId)
                     logger.debug {
                         "Adding data set at weight ${field.heuristic.weight} for ${
@@ -740,7 +782,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                         return@allIds
                     }
 
-                    val autoFillValue = pwDataset.valueForType(type)
                     configureDataset(
                         pwDataset.label,
                         null,
@@ -756,11 +797,17 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
                 }
             }
-            val datasetResponse = builder.build()
+            val datasetResponse = try {
+                builder.build()
+            } catch (e: IllegalStateException) {
+                logger.warn { "No fillable fields matched in single-dataset selection: $e" }
+                resultWithNullDataset(result)
+                return
+            }
 
             val replyIntent = Intent().apply {
-                // Send the data back to the service.
-                    putExtra(EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, datasetResponse)
+                // Return under EXTRA_AUTHENTICATION_RESULT for universal support across Android 12+ and 13+.
+                putExtra(EXTRA_AUTHENTICATION_RESULT, datasetResponse)
             }
 
             activity.setResult(RESULT_OK, replyIntent)
@@ -773,6 +820,10 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     entry.value.map { entry.key to it }
                 }.sortedByDescending { it.second.heuristic.weight }
                     .forEach allIds@{ (type, field) ->
+                        val autoFillValue = pwDataset.valueForType(type)
+                        if (autoFillValue.isEmpty()) {
+                            return@allIds
+                        }
                         val isNewAutofillId = filledAutofillIds.add(field.autofillId)
                         logger.debug {
                             "Adding data set at weight ${field.heuristic.weight} for ${
@@ -784,7 +835,6 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                             return@allIds
                         }
 
-                        val autoFillValue = pwDataset.valueForType(type)
                         configureDatasetPreS(
                             pwDataset.label,
                             null,
@@ -795,10 +845,15 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
                     }
             }
-            val datasetResponse = builder.build()
+            val datasetResponse = try {
+                builder.build()
+            } catch (e: IllegalStateException) {
+                logger.warn { "No fillable fields matched in single-dataset selection: $e" }
+                resultWithNullDataset(result)
+                return
+            }
 
             val replyIntent = Intent().apply {
-                // Send the data back to the service.
                 putExtra(EXTRA_AUTHENTICATION_RESULT, datasetResponse)
             }
 
@@ -884,6 +939,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     isPinned,
                     if (isPinned) pinnedIcon() else R.drawable.ic_person_24dp,
                     !isPinned,
+                    subtitle,
                 )
             } else null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -948,82 +1004,173 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
         )
     }
 
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun selectAnotherEntryDataset(
+    /**
+     * Builds field-bucketed "Choose another credential" datasets (password fields vs.
+     * identifier fields) so `/autofill_select` knows accurately whether the user tapped a
+     * password box even in Chromium WebViews where `ViewNode.isFocused` is unset.
+     */
+    private fun buildSelectAnotherDatasets(
         structure: AssistStructureParser,
+        formContext: FormContext,
+        activityName: String,
         metaData: Bundle,
         selectAnotherEntryLabel: String,
-        intentSender: IntentSender,
-        inlineRequest: InlineSuggestionsRequest?,
-        isFillDialogRequest: Boolean,
-    ) = try { Dataset.Builder().apply {
-
-        structure.fieldIds.flatMap { entry ->
-            entry.value.map { entry.key to it }
-        }.sortedByDescending { it.second.heuristic.weight }.forEach allIds@{ (type, field) ->
-            val selectAnotherEntryDrawableName =
-                metaData.getString("com.keevault.flutter_autofill_service.select_another_entry_drawable_name")
-            val drawableId = if (selectAnotherEntryDrawableName != null) getDrawable(
-                selectAnotherEntryDrawableName
-            ) else R.drawable.ic_baseline_playlist_add_24
-            // On Android <13, this gets replaced when user interacts with it so we can't
-            // offer this more than once - user will have to refresh the
-            // web page or restart the app if they make a mistake.
-
-            configureDataset(
-                selectAnotherEntryLabel,
-                drawableId,
-                inlineRequest != null,
-                isFillDialogRequest,
-                null,
-                inlineRequest,
-                -1,
-                true,
-                field
-            )
+        inlineRequest: InlineSuggestionsRequest? = null,
+        isFillDialogRequest: Boolean = false,
+        useModernApi: Boolean,
+    ): List<Dataset> {
+        val bestById = structure.bestMatchedFields()
+        val passwordFields = mutableListOf<MatchedField>()
+        val identifierFields = mutableListOf<MatchedField>()
+        bestById.values.forEach { (type, field) ->
+            if (type == AutofillInputType.Password || type == AutofillInputType.NewPassword) {
+                passwordFields.add(field)
+            } else {
+                identifierFields.add(field)
+            }
         }
-        setId("test pick another item")
-        setAuthentication(intentSender)
-    }.build() } catch (e: IllegalStateException) {
-        logger.warn {
-                            "Failed to add pick another item dataset: $e"
-                        }
-        null
+
+        val selectAnotherEntryDrawableName =
+            metaData.getString("com.keevault.flutter_autofill_service.select_another_entry_drawable_name")
+        val drawableId = if (selectAnotherEntryDrawableName != null) {
+            getDrawable(selectAnotherEntryDrawableName)
+        } else {
+            R.drawable.ic_baseline_playlist_add_24
+        }
+
+        val generateLabel =
+            metaData.getString("com.keevault.flutter_autofill_service.generate_password")
+                ?: "Generate password"
+        val generateDrawableName =
+            metaData.getString("com.keevault.flutter_autofill_service.generate_password_drawable_name")
+        val generateDrawableId = if (generateDrawableName != null) {
+            getDrawable(generateDrawableName)
+        } else {
+            R.drawable.ic_lock_24dp
+        }
+
+        val datasets = mutableListOf<Dataset>()
+        if (passwordFields.isNotEmpty() && formContext.formKind != AutofillFormKind.login) {
+            buildBucketedActionDataset(
+                fields = passwordFields,
+                isPasswordBucket = true,
+                requestCode = 1234,
+                autofillMode = "/autofill_generate",
+                datasetId = "test generate password",
+                activityName = activityName,
+                structure = structure,
+                formContext = formContext,
+                drawableId = generateDrawableId,
+                label = generateLabel,
+                inlineRequest = inlineRequest,
+                isFillDialogRequest = isFillDialogRequest,
+                useModernApi = useModernApi,
+            )?.let { datasets.add(it) }
+        }
+
+        buildBucketedActionDataset(
+            fields = passwordFields,
+            isPasswordBucket = true,
+            requestCode = 1231,
+            autofillMode = "/autofill_select",
+            datasetId = "test pick another password",
+            activityName = activityName,
+            structure = structure,
+            formContext = formContext,
+            drawableId = drawableId,
+            label = selectAnotherEntryLabel,
+            inlineRequest = inlineRequest,
+            isFillDialogRequest = isFillDialogRequest,
+            useModernApi = useModernApi,
+        )?.let { datasets.add(it) }
+
+        buildBucketedActionDataset(
+            fields = identifierFields,
+            isPasswordBucket = false,
+            requestCode = 1233,
+            autofillMode = "/autofill_select",
+            datasetId = "test pick another identifier",
+            activityName = activityName,
+            structure = structure,
+            formContext = formContext,
+            drawableId = drawableId,
+            label = selectAnotherEntryLabel,
+            inlineRequest = inlineRequest,
+            isFillDialogRequest = isFillDialogRequest,
+            useModernApi = useModernApi,
+        )?.let { datasets.add(it) }
+
+        return datasets
     }
 
-    private fun selectAnotherEntryDatasetPreS(
+    private fun buildBucketedActionDataset(
+        fields: List<MatchedField>,
+        isPasswordBucket: Boolean,
+        requestCode: Int,
+        autofillMode: String,
+        datasetId: String,
+        activityName: String,
         structure: AssistStructureParser,
-        metaData: Bundle,
-        selectAnotherEntryLabel: String,
-        intentSender: IntentSender,
-    ) = try { Dataset.Builder().apply {
+        formContext: FormContext,
+        drawableId: Int,
+        label: String,
+        inlineRequest: InlineSuggestionsRequest?,
+        isFillDialogRequest: Boolean,
+        useModernApi: Boolean,
+    ): Dataset? {
+        if (fields.isEmpty()) return null
 
-        structure.fieldIds.flatMap { entry ->
-            entry.value.map { entry.key to it }
-        }.sortedByDescending { it.second.heuristic.weight }.forEach allIds@{ (type, field) ->
-            val selectAnotherEntryDrawableName =
-                metaData.getString("com.keevault.flutter_autofill_service.select_another_entry_drawable_name")
-            val drawableId = if (selectAnotherEntryDrawableName != null) getDrawable(
-                selectAnotherEntryDrawableName
-            ) else R.drawable.ic_baseline_playlist_add_24
-            // On Android <13, this gets replaced when user interacts with it so we can't
-            // offer this more than once - user will have to refresh the
-            // web page or restart the app if they make a mistake.
-
-            configureDatasetPreS(
-                selectAnotherEntryLabel,
-                drawableId,
-                null,
-                field
-            )
+        val bucketContext = formContext.copy(
+            focusedField = if (isPasswordBucket) "Password" else "Identifier",
+            isPasswordFieldFocused = isPasswordBucket,
+        )
+        val startIntent = getStartIntent(
+            activityName,
+            structure.packageNames,
+            structure.webDomains,
+            context,
+            autofillMode,
+            null,
+            bucketContext,
+        )
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_CANCEL_CURRENT
         }
-        setId("test pick another item")
-        setAuthentication(intentSender)
-    }.build() } catch (e: IllegalStateException) {
-        logger.warn {
-                            "Failed to add pick another item dataset: $e"
-                        }
-        null
+        val intentSender = PendingIntent.getActivity(context, requestCode, startIntent, flags).intentSender
+
+        return try {
+            Dataset.Builder().apply {
+                fields.forEach { field ->
+                    if (useModernApi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        configureDataset(
+                            label,
+                            drawableId,
+                            inlineRequest != null,
+                            isFillDialogRequest,
+                            null,
+                            inlineRequest,
+                            -1,
+                            true,
+                            field,
+                        )
+                    } else {
+                        configureDatasetPreS(
+                            label,
+                            drawableId,
+                            null,
+                            field,
+                        )
+                    }
+                }
+                setId(datasetId)
+                setAuthentication(intentSender)
+            }.build()
+        } catch (e: IllegalStateException) {
+            logger.warn { "Failed to add action dataset ($datasetId): $e" }
+            null
+        }
     }
 
     override fun onNewIntent(intent: Intent): Boolean {

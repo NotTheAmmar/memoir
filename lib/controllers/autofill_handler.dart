@@ -13,25 +13,61 @@ import 'package:memoir/services/user_preferences.dart';
 /// Matching priority:
 /// 1. Direct URL / package name match against [my.Container.url]
 /// 2. Linked site / app match against [my.Container.linkedSites]
-/// 3. Fallback to up to 10 containers
+///
+/// If neither matches, no fallback datasets are returned; Android presents only
+/// the "Choose another credential" option to open [PickCredentialSheet].
 abstract final class AutofillHandler {
   /// Singleton autofill service instance
   static final AutofillService _service = AutofillService();
 
   /// Initializes the autofill handler
   ///
-  /// Sets default autofill preferences with save enabled.
+  /// Sets default autofill preferences with save enabled and syncs blocked targets.
   /// Should be called once in [main] after app initialization.
   static void initialize() {
     _service.hasAutofillServicesSupport.then((supported) {
       if (!supported) return;
 
-      _service
-          .setPreferences(
-            AutofillPreferences(enableDebug: false, enableSaving: true),
-          )
-          .catchError((_) {/* ignore plugin logging errors */});
+      syncPreferences();
     });
+  }
+
+  /// Pushes current autofill preferences (including [UserPreferences.autofillBlockedTargets])
+  /// to the native Android AutofillService store.
+  static Future<void> syncPreferences() {
+    return _service
+        .setPreferences(
+          AutofillPreferences(
+            enableDebug: false,
+            enableSaving: true,
+            blockedTargets: UserPreferences.autofillBlockedTargets,
+          ),
+        )
+        .catchError((_) {
+          /* ignore plugin logging errors */
+        });
+  }
+
+  /// Adds [target] (domain or Android package name) to the autofill blocklist
+  /// and syncs with the native Android service.
+  static Future<void> blockTarget(String target) async {
+    UserPreferences.blockAutofillTarget(target);
+    await syncPreferences();
+  }
+
+  /// Removes [target] from the autofill blocklist and syncs with the native service.
+  static Future<void> unblockTarget(String target) async {
+    UserPreferences.unblockAutofillTarget(target);
+    await syncPreferences();
+  }
+
+  /// Returns `true` if any domain or package name in [metadata] is blocked.
+  static bool isMetadataBlocked(AutofillMetadata? metadata) {
+    if (metadata == null) return false;
+    return metadata.packageNames.any(UserPreferences.isAutofillTargetBlocked) ||
+        metadata.webDomains.any(
+          (d) => UserPreferences.isAutofillTargetBlocked(d.domain),
+        );
   }
 
   /// Checks whether Memoir is currently set as the system autofill provider
@@ -74,7 +110,7 @@ abstract final class AutofillHandler {
   /// Matches containers by direct URL, linked sites, or package name,
   /// falling back to up to 10 containers if no match is found.
   static Future<bool> fillWithMetadata(AutofillMetadata metadata) async {
-    if (UserPreferences.aesKey.isEmpty) {
+    if (UserPreferences.aesKey.isEmpty || isMetadataBlocked(metadata)) {
       return _service.resultWithDatasets([]);
     }
 
@@ -119,13 +155,13 @@ abstract final class AutofillHandler {
     if (matches.direct.isNotEmpty || matches.linked.isNotEmpty) {
       return [
         ...matches.direct.map((c) => containerToDataset(c)),
-        ...matches.linked.map((c) => containerToDataset(c, isLinkedMatch: true)),
+        ...matches.linked.map(
+          (c) => containerToDataset(c, isLinkedMatch: true),
+        ),
       ];
     }
 
-    // Fallback: return up to 10 containers when no direct or linked match exists
-    final List<my.Container> all = await SQLite.getContainers(limit: 10);
-    return all.map((c) => containerToDataset(c)).toList();
+    return const [];
   }
 
   /// Converts a [my.Container] to a [PwDataset] for the autofill framework
@@ -165,6 +201,13 @@ abstract final class AutofillHandler {
   /// Checks if a fill was requested interactively (user tapped "Use a different entry")
   static Future<bool> get fillRequestedInteractive =>
       _service.fillRequestedInteractive;
+
+  /// Checks if the user tapped the direct "Generate password" autofill suggestion
+  static Future<bool> get fillRequestedGenerate =>
+      _service.fillRequestedGenerate;
+
+  /// Checks if the user tapped "Never" on the system autofill save prompt
+  static Future<bool> get fillRequestedNever => _service.fillRequestedNever;
 
   /// Notifies Android that a save operation is complete
   static Future<void> onSaveComplete() {

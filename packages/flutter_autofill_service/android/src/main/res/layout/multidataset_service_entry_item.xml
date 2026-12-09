@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textSize="15sp"
+            android:textSize="14.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -39,8 +39,9 @@
             android:layout_height="wrap_content"
             android:alpha="0.72"
             android:ellipsize="end"
+            android:fontFamily="monospace"
             android:maxLines="1"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 
 </LinearLayout>

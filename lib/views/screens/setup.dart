@@ -1,91 +1,69 @@
-import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
-import 'package:memoir/models/assets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/encryptor.dart';
-import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/routes.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Page to set master password for the vault
 class SetupPage extends StatefulWidget {
   const SetupPage({super.key});
 
   @override
-  State<SetupPage> createState() {
-    return _SetupPageState();
-  }
+  State<SetupPage> createState() => _SetupPageState();
 }
 
 class _SetupPageState extends State<SetupPage> {
-  /// Whether the initialization is being done
   bool _loading = false;
-
-  /// Master Password to be set
+  bool _obscure = true;
   String _masterPassword = "";
 
-  /// Whether master password has validate length i.e. at least 8 characters
   bool _validateLength = false;
-
-  /// Whether master password has at least 1 lowercase letter
   bool _validateLowercase = false;
-
-  /// Whether master password has at least 1 uppercase letter
   bool _validateUppercase = false;
-
-  /// Whether master password has at least 1 number
   bool _validateNumber = false;
-
-  /// Whether master password has at least 1 special character
   bool _validateSpecialCharacter = false;
 
-  /// Validates and updates master password whenever it changes on [TextField]
   void _onMasterPasswordChange(String password) {
-    setState(() => _validateLength = password.length >= 8);
-
-    bool hasLowercase = password.characters.any((letter) {
-      int code = letter.codeUnitAt(0);
-      return code >= 97 && code <= 122;
+    setState(() {
+      _validateLength = password.length >= 8;
+      _validateLowercase = password.characters.any((letter) {
+        final int code = letter.codeUnitAt(0);
+        return code >= 97 && code <= 122;
+      });
+      _validateUppercase = password.characters.any((letter) {
+        final int code = letter.codeUnitAt(0);
+        return code >= 65 && code <= 90;
+      });
+      _validateNumber = password.characters.any((letter) {
+        final int code = letter.codeUnitAt(0);
+        return code >= 48 && code <= 57;
+      });
+      _validateSpecialCharacter = password.characters.any((letter) {
+        final int code = letter.codeUnitAt(0);
+        return (code >= 33 && code <= 47) ||
+            (code >= 58 && code <= 64) ||
+            (code >= 91 && code <= 96) ||
+            (code >= 123 && code <= 126);
+      });
+      _masterPassword = password;
     });
-    setState(() => _validateLowercase = hasLowercase);
-
-    bool hasUppercase = password.characters.any((letter) {
-      int code = letter.codeUnitAt(0);
-      return code >= 65 && code <= 90;
-    });
-    setState(() => _validateUppercase = hasUppercase);
-
-    bool hasNumber = password.characters.any((letter) {
-      int code = letter.codeUnitAt(0);
-      return code >= 48 && code <= 57;
-    });
-    setState(() => _validateNumber = hasNumber);
-
-    bool hasSpecialCharacter = password.characters.any((letter) {
-      int code = letter.codeUnitAt(0);
-      return (code >= 33 && code <= 47) ||
-          (code >= 58 && code <= 64) ||
-          (code >= 91 && code <= 96) ||
-          (code >= 123 && code <= 126);
-    });
-    setState(() => _validateSpecialCharacter = hasSpecialCharacter);
-
-    _masterPassword = password;
   }
 
-  /// Sets the master password and navigates to [PasswordSetupPage]
   void _createMasterPassword() {
-    UserPreferences.masterPassword = _masterPassword.trim();
-
     setState(() => _loading = true);
 
-    Encryptor.initializeKeys().then((_) {
+    Encryptor.initializeKeys(_masterPassword.trim()).then((_) {
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text("Master Password Created"),
-      ));
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text("Master Password Created"),
+        ),
+      );
 
       context.navigator.pushReplacementNamed(Routes.passwordSetup);
     });
@@ -93,8 +71,8 @@ class _SetupPageState extends State<SetupPage> {
 
   @override
   Widget build(BuildContext context) {
-    // can create if the master password is valid
-    bool canCreate = _validateLength &&
+    final bool canCreate =
+        _validateLength &&
         _validateLowercase &&
         _validateUppercase &&
         _validateNumber &&
@@ -102,89 +80,135 @@ class _SetupPageState extends State<SetupPage> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: const Hero(
-          // linked to Homepage
-          tag: 'Logo',
-          child: CircleAvatar(backgroundImage: AssetImage(Assets.logo)),
+        leading: const Padding(
+          padding: EdgeInsets.all(8),
+          child: MemoirLogoMark(size: 36, withHero: true),
         ),
         title: const Text("Setup Master Password"),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RetroBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
           children: [
-            TextField(
-              autofillHints: null,
-              decoration: InputDecoration(
-                hintText: "Master Password",
-                hintStyle: context.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey,
-                ),
-              ),
-              onChanged: _onMasterPasswordChange,
-              maxLines: 1,
-            ),
-            const Gap(20),
-            const Text(
-              "This Password will be used to access your Passwords, so don't forget it",
-            ),
-            const Gap(10),
-            const Text("Master Password must be:"),
             Text(
-              "  • At least 8 characters long",
+              "Your Master Password unlocks the vault and derives your local encryption key. It is never stored or recoverable.",
               style: context.textTheme.bodyMedium?.copyWith(
-                color: _validateLength ? Colors.greenAccent : Colors.redAccent,
-              ),
-            ),
-            Text(
-              "  • Have at least 1 lowercase letter",
-              style: context.textTheme.bodyMedium?.copyWith(
-                color:
-                    _validateLowercase ? Colors.greenAccent : Colors.redAccent,
-              ),
-            ),
-            Text(
-              "  • Have at least 1 uppercase letter",
-              style: context.textTheme.bodyMedium?.copyWith(
-                color:
-                    _validateUppercase ? Colors.greenAccent : Colors.redAccent,
-              ),
-            ),
-            Text(
-              "  • Have at least 1 number",
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: _validateNumber ? Colors.greenAccent : Colors.redAccent,
-              ),
-            ),
-            Text(
-              "  • Have at least 1 special character",
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: _validateSpecialCharacter
-                    ? Colors.greenAccent
-                    : Colors.redAccent,
+                color: context.colorScheme.onSurfaceVariant,
               ),
             ),
             const Gap(20),
-            Center(
-              child: FilledButton.icon(
-                onPressed: canCreate ? _createMasterPassword : null,
-                icon: _loading
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: context.colorScheme.surface,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "MASTER PASSWORD",
+                      style: context.textTheme.labelSmall,
+                    ),
+                    const Gap(8),
+                    TextField(
+                      autofillHints: null,
+                      obscureText: _obscure,
+                      style: const TextStyle(fontFamily: MemoirTokens.monoFont),
+                      decoration: InputDecoration(
+                        hintText: "Create a strong password",
+                        suffixIcon: IconButton(
+                          tooltip: _obscure ? "Show" : "Hide",
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: FaIcon(
+                            _obscure
+                                ? FontAwesomeIcons.solidEyeSlash
+                                : FontAwesomeIcons.solidEye,
+                            size: 16,
+                          ),
                         ),
-                      )
-                    : const FaIcon(FontAwesomeIcons.key),
-                label: Text(
-                  _loading ? "Setting up..." : "Create Master Password",
+                      ),
+                      onChanged: _onMasterPasswordChange,
+                      maxLines: 1,
+                    ),
+                    const Gap(16),
+                    Text("REQUIREMENTS", style: context.textTheme.labelSmall),
+                    const Gap(8),
+                    _RequirementRow(
+                      label: "At least 8 characters",
+                      met: _validateLength,
+                    ),
+                    _RequirementRow(
+                      label: "At least 1 lowercase letter (a–z)",
+                      met: _validateLowercase,
+                    ),
+                    _RequirementRow(
+                      label: "At least 1 uppercase letter (A–Z)",
+                      met: _validateUppercase,
+                    ),
+                    _RequirementRow(
+                      label: "At least 1 number (0–9)",
+                      met: _validateNumber,
+                    ),
+                    _RequirementRow(
+                      label: "At least 1 special character (!@#...)",
+                      met: _validateSpecialCharacter,
+                    ),
+                  ],
                 ),
               ),
-            )
+            ),
+            const Gap(20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed:
+                    canCreate && !_loading ? _createMasterPassword : null,
+                icon:
+                    _loading
+                        ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: context.colorScheme.onPrimary,
+                          ),
+                        )
+                        : const FaIcon(FontAwesomeIcons.key, size: 15),
+                label: Text(
+                  _loading ? "Deriving Keys..." : "Create Master Password",
+                ),
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RequirementRow extends StatelessWidget {
+  final String label;
+  final bool met;
+
+  const _RequirementRow({required this.label, required this.met});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color =
+        met ? MemoirTokens.mintSuccess : context.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          FaIcon(
+            met ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.circle,
+            size: 13,
+            color: color,
+          ),
+          const Gap(10),
+          Text(
+            label,
+            style: context.textTheme.bodySmall?.copyWith(color: color),
+          ),
+        ],
       ),
     );
   }

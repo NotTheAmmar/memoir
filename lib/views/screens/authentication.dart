@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
-import 'package:memoir/models/assets.dart';
-import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/user_preferences.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
+import 'package:memoir/controllers/encryptor.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/routes.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
-/// Page to have the user access the vault by master password
+/// Page to have the user access the vault by entering their Master Password.
 class AuthenticationPage extends StatefulWidget {
   const AuthenticationPage({super.key});
 
@@ -14,120 +18,177 @@ class AuthenticationPage extends StatefulWidget {
   State<AuthenticationPage> createState() => _AuthenticationPageState();
 }
 
-class _AuthenticationPageState extends State<AuthenticationPage> {
-  /// To Focus master password TextField on screen launch
+class _AuthenticationPageState extends State<AuthenticationPage>
+    with SingleTickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode();
+  late final AnimationController _shakeCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  Timer? _focusTimer;
 
-  /// Master Password
   String _masterPassword = "";
-
-  /// Error Message for [TextField]
   String _error = "";
-
-  /// Whether their is an error with master password
   bool _hasError = false;
-
-  /// Whether the master password is visible or not
   bool _visibility = false;
+  bool _verifying = false;
 
   @override
   void initState() {
     super.initState();
-
-    _focusNode.requestFocus();
+    _focusTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _focusNode.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
+    _shakeCtrl.dispose();
     _focusNode.dispose();
-
     super.dispose();
   }
 
-  /// Changes visibility of text in [TextField]
   void _changePasswordVisibility() {
     setState(() => _visibility = !_visibility);
   }
 
-  /// Updates the master password according to [TextField]
-  ///
-  /// Raises error for [TextField] when master password is empty
   void _onMasterPasswordChanged(String password) {
     _masterPassword = password;
-
     setState(() {
       _hasError = _masterPassword.isEmpty;
       _error = "Required";
     });
   }
 
-  /// Opens vault i.e. navigates to [HomePage] if the master password is valid
-  void _openVault() {
-    if (UserPreferences.masterPassword == _masterPassword.trim()) {
-      setState(() => _hasError = false);
+  Future<void> _openVault() async {
+    if (_verifying) return;
+    setState(() => _verifying = true);
 
+    final bool valid = await Encryptor.verifyMasterPassword(_masterPassword);
+    if (!mounted) return;
+
+    setState(() => _verifying = false);
+    if (valid) {
+      setState(() => _hasError = false);
       context.navigator.pushReplacementNamed(Routes.vault);
     } else {
       setState(() {
         _hasError = true;
-        _error = "Invalid";
+        _error = "Invalid Master Password";
       });
+      _shakeCtrl.forward(from: 0);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Hero(
-                // Linked to Homepage
-                tag: 'Logo',
-                child: Image.asset(
-                  Assets.logo,
-                  width: context.mediaQuery.size.width * 0.5,
-                ),
-              ),
-              const Gap(20),
-              Text("Access Vault", style: context.textTheme.titleLarge),
-              const Gap(20),
-              TextField(
-                autofillHints: null,
-                autofocus: true,
-                focusNode: _focusNode,
-                decoration: InputDecoration(
-                  hintText: "Master Password",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                  error: _hasError
-                      ? Text(_error, style: context.textTheme.bodySmall)
-                      : null,
-                  suffixIcon: IconButton(
-                    tooltip: _visibility ? "Hide Password" : "Show Password",
-                    onPressed: _changePasswordVisibility,
-                    icon: FaIcon(
-                      _visibility
-                          ? FontAwesomeIcons.solidEye
-                          : FontAwesomeIcons.solidEyeSlash,
+      body: RetroBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    MemoirLogoMark(
+                      size: 88,
+                      withHero: true,
+                      dialTurns: _masterPassword.length * 0.045,
+                      errorState: _hasError,
                     ),
-                  ),
+                    const Gap(18),
+                    Text(
+                      "MEMOIR",
+                      style: context.textTheme.titleLarge?.copyWith(
+                        letterSpacing: 3,
+                      ),
+                    ),
+                    const Gap(28),
+                    AnimatedBuilder(
+                      animation: _shakeCtrl,
+                      builder: (_, child) {
+                        final double t = _shakeCtrl.value;
+                        final double dx =
+                            t == 0 || t == 1
+                                ? 0.0
+                                : math.sin(t * math.pi * 6) * (1 - t) * 10;
+                        return Transform.translate(
+                          offset: Offset(dx, 0),
+                          child: child,
+                        );
+                      },
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "MASTER PASSWORD",
+                                style: context.textTheme.labelSmall,
+                              ),
+                              const Gap(8),
+                              TextField(
+                                autofillHints: null,
+                                focusNode: _focusNode,
+                                style: const TextStyle(
+                                  fontFamily: MemoirTokens.monoFont,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: "Enter master password",
+                                  prefixIcon: const Padding(
+                                    padding: EdgeInsets.all(13),
+                                    child: FaIcon(
+                                      FontAwesomeIcons.lock,
+                                      size: 15,
+                                    ),
+                                  ),
+                                  errorText: _hasError ? _error : null,
+                                  suffixIcon: IconButton(
+                                    tooltip:
+                                        _visibility
+                                            ? "Hide Password"
+                                            : "Show Password",
+                                    onPressed: _changePasswordVisibility,
+                                    icon: FaIcon(
+                                      _visibility
+                                          ? FontAwesomeIcons.solidEye
+                                          : FontAwesomeIcons.solidEyeSlash,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                                maxLines: 1,
+                                obscureText: !_visibility,
+                                obscuringCharacter: '•',
+                                onChanged: _onMasterPasswordChanged,
+                                onSubmitted: (_) => _openVault(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Gap(16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _verifying ? null : _openVault,
+                        child: Text(
+                          _verifying ? "Verifying..." : "Unlock Vault",
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                obscureText: !_visibility,
-                obscuringCharacter: '*',
-                onChanged: _onMasterPasswordChanged,
               ),
-              const Gap(20),
-              FilledButton(
-                onPressed: _openVault,
-                child: const Text("Open Vault"),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Bottom sheet shown when Android's autofill detects new credentials in another app.
 ///
@@ -79,22 +83,45 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
   /// Whether to update [_matchingExisting] instead of creating a new container
   bool _updateExisting = false;
 
+  /// Selected or auto-suggested categories for a new container
+  List<String> _categories = [];
+
+  /// Whether the user manually picked [_categories]
+  bool _categoryManuallySet = false;
+
   @override
   void initState() {
     super.initState();
 
     _vaultNotSetup = UserPreferences.aesKey.isEmpty;
     _urlCtrl = TextEditingController(text: widget.initialUrl);
-    final String baseName = widget.initialUrl.isNotEmpty
-        ? widget.initialUrl.replaceFirst(RegExp(r'^https?://'), '').split('/')[0]
-        : '';
+    final String baseName =
+        widget.initialUrl.isNotEmpty
+            ? widget.initialUrl
+                .replaceFirst(RegExp(r'^https?://'), '')
+                .split('/')[0]
+            : '';
     _nameCtrl = TextEditingController(text: baseName);
     _usernameCtrl = TextEditingController(text: widget.initialUsername);
     _emailCtrl = TextEditingController(text: widget.initialEmail);
     _phoneCtrl = TextEditingController(text: widget.initialPhone);
     _passwordCtrl = TextEditingController(text: widget.initialPassword);
+    _categories = ContainerCategories.suggestList(
+      name: baseName,
+      url: widget.initialUrl,
+      allowedCategories: UserPreferences.categories,
+    );
 
-    _urlCtrl.addListener(() => setState(() {}));
+    _urlCtrl.addListener(() {
+      if (!_categoryManuallySet) {
+        _categories = ContainerCategories.suggestList(
+          name: _nameCtrl.text,
+          url: _urlCtrl.text,
+          allowedCategories: UserPreferences.categories,
+        );
+      }
+      setState(() {});
+    });
 
     if (!_vaultNotSetup) {
       _detectExisting(baseName);
@@ -113,11 +140,14 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
       for (final my.Container c in matches) {
         final bool noTargets =
             targetUser.isEmpty && targetEmail.isEmpty && targetPhone.isEmpty;
-        final bool userMatches = targetUser.isNotEmpty &&
+        final bool userMatches =
+            targetUser.isNotEmpty &&
             c.username.trim().toLowerCase() == targetUser;
-        final bool emailMatches = targetEmail.isNotEmpty &&
+        final bool emailMatches =
+            targetEmail.isNotEmpty &&
             c.email.trim().toLowerCase() == targetEmail;
-        final bool phoneMatches = targetPhone.isNotEmpty &&
+        final bool phoneMatches =
+            targetPhone.isNotEmpty &&
             c.phone.trim().toLowerCase() == targetPhone;
 
         if (noTargets || userMatches || emailMatches || phoneMatches) {
@@ -166,6 +196,18 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
     return value == null || value.isEmpty ? "Required" : null;
   }
 
+  /// Adds the current site/package to the autofill blocklist and dismisses
+  Future<void> _neverAskForTarget() async {
+    final String rawTarget =
+        _urlCtrl.text.trim().isNotEmpty
+            ? _urlCtrl.text.trim()
+            : widget.initialUrl.trim();
+    if (rawTarget.isEmpty) return;
+
+    await AutofillHandler.blockTarget(rawTarget);
+    if (mounted) context.navigator.pop(false);
+  }
+
   /// Saves or updates the credential in the vault and closes the sheet
   Future<void> _saveCredential() async {
     final String newUsername = _usernameCtrl.text.trim();
@@ -191,10 +233,15 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
           password: _passwordCtrl.text,
           url: existing.url.isNotEmpty ? existing.url : url,
           notes: existing.notes,
-          faviconUrl: existing.faviconUrl.isNotEmpty
-              ? existing.faviconUrl
-              : FaviconWidget.faviconUrlFromDomain(url),
+          faviconUrl:
+              existing.faviconUrl.isNotEmpty
+                  ? existing.faviconUrl
+                  : FaviconWidget.faviconUrlFromDomain(url),
           linkedSites: existing.linkedSites,
+          categories:
+              existing.categories.isNotEmpty
+                  ? existing.categories
+                  : _categories,
         ),
       );
       if (mounted) context.navigator.pop(true);
@@ -218,6 +265,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
       phone: newPhone,
       url: url,
       faviconUrl: faviconUrl,
+      categories: _categories,
     );
     if (mounted) context.navigator.pop(true);
   }
@@ -229,27 +277,34 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
     return Sheet(
       children: [
         // ── Header ───────────────────────────────────────────
-        Stack(
-          alignment: Alignment.center,
+        Row(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: "Cancel",
-                onPressed: () => context.navigator.pop(false),
-                icon: const FaIcon(FontAwesomeIcons.xmark),
+            RetroSquareIconButton(
+              tooltip: "Cancel",
+              onPressed: () => context.navigator.pop(false),
+              icon: const FaIcon(FontAwesomeIcons.xmark, size: 16),
+            ),
+            Expanded(
+              child: Text(
+                "Save Credential",
+                textAlign: TextAlign.center,
+                style: context.textTheme.titleSmall,
               ),
             ),
-            Text("Save Credential", style: context.textTheme.titleSmall),
             if (!_vaultNotSetup)
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  tooltip: "Save",
-                  onPressed: _saveCredential,
-                  icon: const FaIcon(FontAwesomeIcons.check),
+              RetroSquareIconButton(
+                tooltip: "Save",
+                backgroundColor: context.colorScheme.primary,
+                borderColor: context.colorScheme.primary,
+                onPressed: _saveCredential,
+                icon: FaIcon(
+                  FontAwesomeIcons.check,
+                  size: 16,
+                  color: context.colorScheme.onPrimary,
                 ),
-              ),
+              )
+            else
+              const SizedBox(width: 40),
           ],
         ),
         const Gap(16),
@@ -264,47 +319,80 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
             ),
           ),
         ] else ...[
-          if (_matchingExisting != null) ...[
-            SwitchListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              value: _updateExisting,
-              onChanged: (val) => setState(() => _updateExisting = val),
-              title: Text(
-                "Update \"${_matchingExisting!.name}\"",
-                style: context.textTheme.bodyMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                _updateExisting
-                    ? "Replaces password on existing entry"
-                    : "Save as a separate new container",
-                style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+          if (previewUrl.isNotEmpty || widget.initialUrl.isNotEmpty) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _neverAskForTarget,
+                icon: const FaIcon(FontAwesomeIcons.ban, size: 14),
+                label: Text(
+                  "Never ask for ${UserPreferences.normalizeAutofillTarget(previewUrl.isNotEmpty ? previewUrl : widget.initialUrl)}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
-            const Gap(8),
+            const Gap(12),
+          ],
+          if (_matchingExisting != null) ...[
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                value: _updateExisting,
+                onChanged: (val) => setState(() => _updateExisting = val),
+                title: Text(
+                  "Update \"${_matchingExisting!.name}\"",
+                  style: context.textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  _updateExisting
+                      ? "Replaces password on existing entry"
+                      : "Save as a separate new container",
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: context.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const Gap(12),
           ],
 
           Form(
             key: _key,
             child: Column(
               children: [
-                if (!_updateExisting) ...[
-                  // ── Container Name ────────────────────────────
-                  TextFormField(
-                    controller: _nameCtrl,
-                    validator: _validateName,
-                    decoration: const InputDecoration(hintText: "Container Name"),
-                    maxLines: 1,
-                  ),
-                  const Gap(12),
-                ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child:
+                      !_updateExisting
+                          ? Column(
+                            children: [
+                              TextFormField(
+                                controller: _nameCtrl,
+                                validator: _validateName,
+                                decoration: const InputDecoration(
+                                  hintText: "Container Name",
+                                ),
+                                maxLines: 1,
+                              ),
+                              const Gap(12),
+                            ],
+                          )
+                          : const SizedBox.shrink(),
+                ),
 
                 // ── Username ──────────────────────────────────
                 TextFormField(
                   controller: _usernameCtrl,
-                  decoration: const InputDecoration(hintText: "Username (optional)"),
+                  decoration: const InputDecoration(
+                    hintText: "Username (optional)",
+                  ),
                   keyboardType: TextInputType.text,
                   maxLines: 1,
                 ),
@@ -313,7 +401,9 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                 // ── Email ─────────────────────────────────────
                 TextFormField(
                   controller: _emailCtrl,
-                  decoration: const InputDecoration(hintText: "Email (optional)"),
+                  decoration: const InputDecoration(
+                    hintText: "Email (optional)",
+                  ),
                   keyboardType: TextInputType.emailAddress,
                   maxLines: 1,
                 ),
@@ -322,7 +412,9 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                 // ── Phone ─────────────────────────────────────
                 TextFormField(
                   controller: _phoneCtrl,
-                  decoration: const InputDecoration(hintText: "Phone (optional)"),
+                  decoration: const InputDecoration(
+                    hintText: "Phone (optional)",
+                  ),
                   keyboardType: TextInputType.phone,
                   maxLines: 1,
                 ),
@@ -335,9 +427,12 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                   decoration: InputDecoration(
                     hintText: "Password",
                     suffixIcon: IconButton(
-                      tooltip: _passwordVisible ? "Hide Password" : "Show Password",
-                      onPressed: () =>
-                          setState(() => _passwordVisible = !_passwordVisible),
+                      tooltip:
+                          _passwordVisible ? "Hide Password" : "Show Password",
+                      onPressed:
+                          () => setState(
+                            () => _passwordVisible = !_passwordVisible,
+                          ),
                       icon: FaIcon(
                         _passwordVisible
                             ? FontAwesomeIcons.solidEye
@@ -355,20 +450,36 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                 Row(
                   children: [
                     FaviconWidget(
-                      faviconUrl: FaviconWidget.faviconUrlFromDomain(previewUrl),
+                      faviconUrl: FaviconWidget.faviconUrlFromDomain(
+                        previewUrl,
+                      ),
                       size: 20,
                     ),
                     const Gap(8),
                     Expanded(
                       child: TextFormField(
                         controller: _urlCtrl,
-                        decoration: const InputDecoration(hintText: "URL / Website"),
+                        decoration: const InputDecoration(
+                          hintText: "URL / Website",
+                        ),
                         keyboardType: TextInputType.url,
                         maxLines: 1,
                       ),
                     ),
                   ],
                 ),
+                if (!_updateExisting) ...[
+                  const Gap(12),
+                  CategoryPicker(
+                    selectedCategories: _categories,
+                    isAutoSuggested: !_categoryManuallySet,
+                    onChanged:
+                        (cats) => setState(() {
+                          _categories = cats;
+                          _categoryManuallySet = true;
+                        }),
+                  ),
+                ],
               ],
             ),
           ),

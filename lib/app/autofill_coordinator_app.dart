@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/sheets/generate_password.dart';
 import 'package:memoir/views/sheets/pick_credential.dart';
 import 'package:memoir/views/sheets/save_credential.dart';
 
@@ -22,6 +23,14 @@ final class AutofillPickState extends AutofillOverlayState {
   final AutofillMetadata? metadata;
 
   const AutofillPickState({required this.requestId, this.metadata});
+}
+
+/// Direct password-generation sheet state (`/autofill_generate`).
+final class AutofillGenerateState extends AutofillOverlayState {
+  final int requestId;
+  final AutofillMetadata? metadata;
+
+  const AutofillGenerateState({required this.requestId, this.metadata});
 }
 
 /// Credential save prompt state (`/autofill_save`).
@@ -46,22 +55,25 @@ class AutofillCoordinatorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AutofillOverlayState>(
       valueListenable: stateNotifier,
-      builder: (_, state, __) {
+      builder: (_, state, _) {
         if (state is AutofillIdleState) {
           return const SizedBox.shrink();
         }
 
+        final MemoirAccent accent = UserPreferences.accentColor;
+        final String stateKey = switch (state) {
+          AutofillPickState(:final requestId) => 'pick-$requestId',
+          AutofillGenerateState(:final requestId) => 'generate-$requestId',
+          AutofillSaveState(:final requestId) => 'save-$requestId',
+          AutofillIdleState() => 'idle',
+        };
         return MaterialApp(
           title: 'Memoir Autofill',
-          theme: lightTheme,
-          darkTheme: darkTheme,
+          theme: lightThemeFor(accent),
+          darkTheme: darkThemeFor(accent),
           themeMode: UserPreferences.themeMode,
           home: _AutofillOverlayScreen(
-            key: ValueKey(
-              state is AutofillPickState
-                  ? 'pick-${state.requestId}'
-                  : 'save-${(state as AutofillSaveState).requestId}',
-            ),
+            key: ValueKey(stateKey),
             overlayState: state,
             onResetIdle: () => stateNotifier.value = const AutofillIdleState(),
           ),
@@ -99,7 +111,9 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
       case AutofillIdleState():
         return;
       case AutofillPickState(:final metadata):
-        final String currentSite = AutofillHandler.extractPrimaryTarget(metadata);
+        final String currentSite = AutofillHandler.extractPrimaryTarget(
+          metadata,
+        );
         showModalBottomSheet<PwDataset>(
           context: context,
           isScrollControlled: true,
@@ -107,12 +121,30 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
           enableDrag: true,
           builder: (_) => PickCredentialSheet(currentSite: currentSite),
         ).then((dataset) async {
-          widget.onResetIdle();
           if (dataset != null) {
             await AutofillHandler.fillSingleDataset(dataset);
           } else {
             await AutofillHandler.cancelOrFinish();
           }
+          widget.onResetIdle();
+        });
+      case AutofillGenerateState(:final metadata):
+        final String currentSite = AutofillHandler.extractPrimaryTarget(
+          metadata,
+        );
+        showModalBottomSheet<PwDataset>(
+          context: context,
+          isScrollControlled: true,
+          isDismissible: true,
+          enableDrag: true,
+          builder: (_) => GeneratePasswordSheet(currentSite: currentSite),
+        ).then((dataset) async {
+          if (dataset != null) {
+            await AutofillHandler.fillSingleDataset(dataset);
+          } else {
+            await AutofillHandler.cancelOrFinish();
+          }
+          widget.onResetIdle();
         });
       case AutofillSaveState(:final metadata):
         final String url = AutofillHandler.extractPrimaryTarget(metadata);
@@ -121,16 +153,17 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
           isScrollControlled: true,
           isDismissible: true,
           enableDrag: true,
-          builder: (_) => SaveCredentialSheet(
-            initialUsername: metadata.saveInfo?.username ?? '',
-            initialEmail: metadata.saveInfo?.email ?? '',
-            initialPhone: metadata.saveInfo?.phone ?? '',
-            initialPassword: metadata.saveInfo?.password ?? '',
-            initialUrl: url,
-          ),
+          builder:
+              (_) => SaveCredentialSheet(
+                initialUsername: metadata.saveInfo?.username ?? '',
+                initialEmail: metadata.saveInfo?.email ?? '',
+                initialPhone: metadata.saveInfo?.phone ?? '',
+                initialPassword: metadata.saveInfo?.password ?? '',
+                initialUrl: url,
+              ),
         ).then((_) async {
-          widget.onResetIdle();
           await AutofillHandler.onSaveComplete();
+          widget.onResetIdle();
         });
     }
   }

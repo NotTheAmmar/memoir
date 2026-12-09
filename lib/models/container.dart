@@ -1,3 +1,5 @@
+import 'package:memoir/models/category.dart';
+
 /// Stores Credential Information for a single account
 class Container {
   /// Unique Identifier
@@ -45,10 +47,14 @@ class Container {
   /// (e.g., OAuth / "Sign in with Google"). Stored as plaintext JSON list.
   final List<String> _linkedSites;
 
-  /// Creates a [Container] with all credential fields
+  /// Category labels (e.g., `["Dev", "Apps"]` or custom names).
   ///
-  /// New fields ([username], [email], [phone], [url], [notes], [faviconUrl],
-  /// [linkedSites]) default to empty values for backward compatibility.
+  /// Stored in SQLite's `category` column; empty list means uncategorized.
+  final List<String> _categories;
+
+  /// Creates a [Container] with all credential fields.
+  ///
+  /// Accepts either [categories] (multi-category) or legacy single [category].
   Container({
     required int id,
     required String name,
@@ -60,16 +66,25 @@ class Container {
     String notes = '',
     String faviconUrl = '',
     List<String> linkedSites = const [],
-  })  : _id = id,
-        _name = name,
-        _username = username,
-        _email = email,
-        _phone = phone,
-        _password = password,
-        _url = url,
-        _notes = notes,
-        _faviconUrl = faviconUrl,
-        _linkedSites = List.unmodifiable(linkedSites);
+    List<String> categories = const [],
+    String category = '',
+  }) : _id = id,
+       _name = name,
+       _username = username,
+       _email = email,
+       _phone = phone,
+       _password = password,
+       _url = url,
+       _notes = notes,
+       _faviconUrl = faviconUrl,
+       _linkedSites = List.unmodifiable(linkedSites),
+       _categories = List.unmodifiable(
+         ContainerCategories.normalizeList(
+           categories.isNotEmpty
+               ? categories
+               : (category.trim().isNotEmpty ? [category] : const []),
+         ),
+       );
 
   /// Unique Identifier for Container
   int get id => _id;
@@ -101,18 +116,26 @@ class Container {
   /// Linked websites or package names where this account is used to log in
   List<String> get linkedSites => _linkedSites;
 
+  /// Assigned category labels for [name] (empty list if uncategorized)
+  List<String> get categories => _categories;
+
+  /// Primary category label for [name] (`''` if uncategorized)
+  String get category => _categories.isEmpty ? '' : _categories.first;
+
   /// JSON representation of Container
   ///
   /// Excludes [id] — used for backup export
   Map<String, dynamic> toJson() => {
-        'name': _name,
-        'username': _username,
-        'email': _email,
-        'phone': _phone,
-        'password': _password,
-        'url': _url,
-        'notes': _notes,
-        'favicon_url': _faviconUrl,
-        'linked_sites': _linkedSites,
-      };
+    'name': _name,
+    'username': _username,
+    'email': _email,
+    'phone': _phone,
+    'password': _password,
+    'url': _url,
+    'notes': _notes,
+    'favicon_url': _faviconUrl,
+    'linked_sites': _linkedSites,
+    'categories': _categories,
+    'category': category,
+  };
 }

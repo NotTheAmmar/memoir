@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/services/local_storage.dart';
 import 'package:memoir/models/storage_keys.dart';
 
@@ -44,6 +46,60 @@ abstract final class UserPreferences extends ChangeNotifier {
     themeNotifier.notifyListeners();
   }
 
+  /// Selected fixed accent color preset (never wallpaper-tinted)
+  static MemoirAccent get accentColor {
+    final String raw = _storage.getString(
+      StorageKey.accentColor,
+      defaultValue: MemoirAccent.tangerine.name,
+    );
+    return MemoirAccent.values.firstWhere(
+      (a) => a.name == raw,
+      orElse: () => MemoirAccent.tangerine,
+    );
+  }
+
+  static set accentColor(MemoirAccent value) {
+    _storage.setString(StorageKey.accentColor, value.name);
+    themeNotifier.notifyListeners();
+  }
+
+  /// Selected minimal background texture effect
+  static MemoirBackgroundEffect get backgroundEffect {
+    final String raw = _storage.getString(
+      StorageKey.backgroundEffect,
+      defaultValue: MemoirBackgroundEffect.dots.name,
+    );
+    return MemoirBackgroundEffect.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => MemoirBackgroundEffect.dots,
+    );
+  }
+
+  static set backgroundEffect(MemoirBackgroundEffect value) {
+    _storage.setString(StorageKey.backgroundEffect, value.name);
+    themeNotifier.notifyListeners();
+  }
+
+  /// Whether textured backgrounds use subtle ambient animation
+  static bool get animateBackground {
+    return _storage.getBool(StorageKey.animateBackground, defaultValue: true);
+  }
+
+  static set animateBackground(bool value) {
+    _storage.setBool(StorageKey.animateBackground, value);
+    themeNotifier.notifyListeners();
+  }
+
+  /// Whether vault entry cards use compact density
+  static bool get compactVault {
+    return _storage.getBool(StorageKey.compactVault);
+  }
+
+  static set compactVault(bool value) {
+    _storage.setBool(StorageKey.compactVault, value);
+    themeNotifier.notifyListeners();
+  }
+
   /// Whether to require authentication at launch
   ///
   /// Sets [fingerprintOnly] to `false` when it is set to `false`
@@ -71,7 +127,7 @@ abstract final class UserPreferences extends ChangeNotifier {
     _storage.setBool(StorageKey.fingerprintOnly, value);
   }
 
-  /// Master Password to access the vault
+  /// Legacy Master Password value from v3.0.0 (cleared after migration)
   static String get masterPassword {
     return _storage.getSecureValue(StorageKey.masterPassword);
   }
@@ -79,6 +135,31 @@ abstract final class UserPreferences extends ChangeNotifier {
   static set masterPassword(String value) {
     _storage.setSecureValue(StorageKey.masterPassword, value);
   }
+
+  /// Random 16-byte salt used for Argon2id vault key derivation (base64)
+  ///
+  /// Empty only for unmigrated v3.0.0 vaults.
+  static String get vaultSalt {
+    return _storage.getSecureValue(StorageKey.vaultSalt);
+  }
+
+  static set vaultSalt(String value) {
+    _storage.setSecureValue(StorageKey.vaultSalt, value);
+  }
+
+  /// Verifier hash for validating the Master Password without storing it
+  ///
+  /// Stored in `base64`
+  static String get masterPasswordHash {
+    return _storage.getSecureValue(StorageKey.masterPasswordHash);
+  }
+
+  static set masterPasswordHash(String value) {
+    _storage.setSecureValue(StorageKey.masterPasswordHash, value);
+  }
+
+  /// Whether a vault Master Password / key has been configured on this device
+  static bool get isVaultConfigured => aesKey.isNotEmpty;
 
   /// AES Key
   ///
@@ -219,9 +300,137 @@ abstract final class UserPreferences extends ChangeNotifier {
   /// when restoring containers from file
   ///
   /// Default: `false`
-  static bool get promptPrivateKey => _storage.getBool(StorageKey.promptPrivateKey);
+  static bool get promptPrivateKey =>
+      _storage.getBool(StorageKey.promptPrivateKey);
 
   static set promptPrivateKey(bool value) {
     _storage.setBool(StorageKey.promptPrivateKey, value);
+  }
+
+  /// User's category list, seeded once with [ContainerCategories.builtIn] on first launch
+  static List<String> get categories {
+    if (!_storage.getBool(StorageKey.categoriesSeeded, defaultValue: false)) {
+      final List<String> existingCustom = _storage.getStringList(
+        StorageKey.customCategories,
+      );
+      final List<String> seeded = ContainerCategories.availableCategories(
+        categories: ContainerCategories.builtIn,
+        containerCategories: existingCustom,
+      );
+      _storage.setStringList(StorageKey.customCategories, seeded);
+      _storage.setBool(StorageKey.categoriesSeeded, true);
+      return seeded;
+    }
+    return _storage.getStringList(StorageKey.customCategories);
+  }
+
+  static set categories(List<String> value) {
+    _storage.setBool(StorageKey.categoriesSeeded, true);
+    _storage.setStringList(StorageKey.customCategories, value);
+  }
+
+  /// Adds [rawCategory] to [categories] if non-empty and not already present
+  /// (case-insensitive). Returns the normalized name.
+  static String addCategory(String rawCategory) {
+    final String normalized = ContainerCategories.normalize(rawCategory);
+    if (normalized.isEmpty) return '';
+
+    final String lower = normalized.toLowerCase();
+    final List<String> existing = List<String>.of(categories);
+    for (final String entry in existing) {
+      if (entry.toLowerCase() == lower) {
+        return entry;
+      }
+    }
+    existing.add(normalized);
+    categories = existing;
+    return normalized;
+  }
+
+  /// Removes [rawCategory] (case-insensitive) from [categories].
+  ///
+  /// Returns `true` if a category was removed.
+  static bool removeCategory(String rawCategory) {
+    final String target =
+        ContainerCategories.normalize(rawCategory).toLowerCase();
+    if (target.isEmpty) return false;
+
+    final List<String> existing = List<String>.of(categories);
+    final int before = existing.length;
+    existing.removeWhere((c) => c.toLowerCase() == target);
+    if (existing.length == before) return false;
+
+    categories = existing;
+    return true;
+  }
+
+  /// Normalized website domains / Android package names excluded from autofill
+  static List<String> get autofillBlockedTargets {
+    return _storage.getStringList(StorageKey.autofillBlockedTargets);
+  }
+
+  static set autofillBlockedTargets(List<String> value) {
+    _storage.setStringList(StorageKey.autofillBlockedTargets, value);
+  }
+
+  /// Normalizes a domain, URL, or Android package name for blocklist matching.
+  static String normalizeAutofillTarget(String raw) {
+    String value = raw.trim().toLowerCase();
+    if (value.isEmpty) return '';
+
+    value = value.replaceFirst(RegExp(r'^https?://'), '');
+    value = value.split(RegExp(r'[/?#]')).first;
+    if (!value.startsWith('[') && value.contains(':')) {
+      value = value.split(':').first;
+    }
+    if (value.startsWith('www.')) {
+      value = value.substring(4);
+    }
+    return value;
+  }
+
+  /// Adds [rawTarget] to [autofillBlockedTargets] if non-empty and not already present.
+  static bool blockAutofillTarget(String rawTarget) {
+    final String normalized = normalizeAutofillTarget(rawTarget);
+    if (normalized.isEmpty) return false;
+
+    final List<String> current = List<String>.of(autofillBlockedTargets);
+    if (current.any((t) => normalizeAutofillTarget(t) == normalized)) {
+      return false;
+    }
+    current.add(normalized);
+    autofillBlockedTargets = current;
+    return true;
+  }
+
+  /// Removes [rawTarget] from [autofillBlockedTargets].
+  static bool unblockAutofillTarget(String rawTarget) {
+    final String normalized = normalizeAutofillTarget(rawTarget);
+    if (normalized.isEmpty) return false;
+
+    final List<String> current = List<String>.of(autofillBlockedTargets);
+    final int before = current.length;
+    current.removeWhere((t) => normalizeAutofillTarget(t) == normalized);
+    if (current.length == before) return false;
+
+    autofillBlockedTargets = current;
+    return true;
+  }
+
+  /// Returns `true` if [rawTarget] matches any entry in [autofillBlockedTargets].
+  static bool isAutofillTargetBlocked(String rawTarget) {
+    final String query = normalizeAutofillTarget(rawTarget);
+    if (query.isEmpty) return false;
+
+    for (final String entry in autofillBlockedTargets) {
+      final String blocked = normalizeAutofillTarget(entry);
+      if (blocked.isEmpty) continue;
+      if (query == blocked ||
+          query.endsWith('.$blocked') ||
+          blocked.endsWith('.$query')) {
+        return true;
+      }
+    }
+    return false;
   }
 }

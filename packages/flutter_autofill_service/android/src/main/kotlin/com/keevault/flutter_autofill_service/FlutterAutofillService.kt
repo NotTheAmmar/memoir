@@ -101,7 +101,12 @@ class FlutterAutofillService : AutofillService() {
         logger.info { "Got fill request $request" }
 
         val context = request.fillContexts.last()
-        val parser = AssistStructureParser(context.structure)
+        val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.focusedId
+        } else {
+            null
+        }
+        val parser = AssistStructureParser(context.structure, focusedId)
 
         val autoFillIds = parser.autoFillIds.distinct()
         var useLabel = unlockLabel
@@ -113,8 +118,17 @@ class FlutterAutofillService : AutofillService() {
                 FLAG_SUPPORTS_FILL_DIALOG
             ) else false
 
-        val offerToSave = autofillPreferenceStore.autofillPreferences.enableSaving
-        val enableIMERequests = autofillPreferenceStore.autofillPreferences.enableIMERequests
+        val prefs = autofillPreferenceStore.reload()
+        val offerToSave = prefs.enableSaving
+        val enableIMERequests = prefs.enableIMERequests
+
+        if (parser.packageNames.any { it == packageName || it in excludedPackages } ||
+            prefs.isTargetBlocked(parser.packageNames, parser.webDomains)
+        ) {
+            logger.info { "Skipping autofill for excluded or blocked target: ${parser.packageNames}, ${parser.webDomains}" }
+            callback.onSuccess(null)
+            return
+        }
 
         logger.debug { "Fill request config: compatMode: $compatModeRequested , manuallyRequested: $manuallyRequested, fillDialogRequested: $fillDialogRequested, offerToSave: $offerToSave" }
 
@@ -131,14 +145,33 @@ class FlutterAutofillService : AutofillService() {
         clientState.putBoolean("isCompatMode", compatModeRequested)
         clientState.putBoolean("isManualRequest", manuallyRequested)
         clientState.putBoolean("isFillDialogRequest", fillDialogRequested)
+        parser.focusedAutofillId?.let { clientState.putParcelable("focusedAutofillId", it) }
 
         val fillResponseBuilder: FillResponse.Builder = FillResponse.Builder()
             .setClientState(clientState)
 
+        val activityName =
+            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).run {
+                metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
+            } ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
+        logger.debug { "got activity $activityName" }
+
+        val hasSignInEmailField = parser.hasSignInEmailOrUsernameField()
         var saveInfoWasSet = false;
         if (offerToSave) {
             val guessedIds = SaveHelper.guessAutofillIdsForSave(parser)
-            val saveInfo = createSaveInfo(clientState, guessedIds)
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
+                activityName,
+                parser.packageNames,
+                parser.webDomains,
+                applicationContext,
+            )
+            val saveInfo = createSaveInfo(
+                clientState,
+                guessedIds,
+                allowDelayedUserOnly = hasSignInEmailField,
+                neverIntentSender = neverIntentSender,
+            )
             saveInfo?.let {
                 fillResponseBuilder.setSaveInfo(it)
                 saveInfoWasSet = true;
@@ -148,8 +181,10 @@ class FlutterAutofillService : AutofillService() {
         // Do not launch main Flutter app if no password fields are found,
         // unless user manually forced a fill to a non-password form,
         // or there's a sign-in email field (multi-step login where password comes later)
-        if (parser.fieldIds[AutofillInputType.Password].isNullOrEmpty() && !manuallyRequested) {
-            val hasSignInEmailField = parser.hasSignInEmailOrUsernameField()
+        if (parser.fieldIds[AutofillInputType.Password].isNullOrEmpty() &&
+            parser.fieldIds[AutofillInputType.NewPassword].isNullOrEmpty() &&
+            !manuallyRequested
+        ) {
             if (!hasSignInEmailField) {
                 val detectedFields = parser.fieldIds.flatMap { it.value }.size
                 logger.info { "Debug: No password fields detected ($detectedFields total). Non-manual request and no sign-in email field so aborting." }
@@ -159,18 +194,6 @@ class FlutterAutofillService : AutofillService() {
             }
             logger.info { "Debug: No password fields but sign-in email field detected. Proceeding with autofill for multi-step login." }
         }
-
-        if (parser.packageNames.any { it == packageName || it in excludedPackages }) {
-            callback.onSuccess(null)
-            return
-        }
-
-        logger.trace { "Trying to fetch package info." }
-        val activityName =
-            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).run {
-                metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
-            } ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
-        logger.debug { "got activity $activityName" }
 
         val startAuthIntent = IntentHelpers.getStartIntent(
             activityName,
@@ -341,6 +364,19 @@ class FlutterAutofillService : AutofillService() {
                 webDomains = parser.webDomains
             }
         }
+        val prefs = autofillPreferenceStore.reload()
+        if (prefs.isTargetBlocked(packageNames ?: emptySet(), webDomains ?: emptySet())) {
+            logger.info { "Skipping save request for blocked target: $packageNames, $webDomains" }
+            callback.onSuccess()
+            return
+        }
+
+        if (password.isNullOrBlank()) {
+            logger.info { "Skipping save request with no non-empty password captured." }
+            callback.onSuccess()
+            return
+        }
+
         val isCompatMode =
             if (clientState.containsKey("isCompatMode")) clientState.getBoolean("isCompatMode") else null
 
@@ -366,7 +402,10 @@ class FlutterAutofillService : AutofillService() {
 data class AutofillMetadata(
         val packageNames: Set<String>,
         val webDomains: Set<WebDomain>,
-        val saveInfo: SaveInfoMetadata?
+        val saveInfo: SaveInfoMetadata?,
+        val focusedField: String? = null,
+        val isPasswordFieldFocused: Boolean? = null,
+        val formKind: String? = null,
 ) {
     companion object {
         const val EXTRA_NAME = "AutofillMetadata"
@@ -427,10 +466,11 @@ private val usernameHints = listOf(
 
 private val passwordHints = listOf(
         "password",
-        "pass",
         "passwort",
         "pswd",
-        "passwordAuto",
+        "passcode",
+        "passphrase",
+        "passwordauto",
 )
 
 private val blockHints = listOf(
@@ -551,13 +591,14 @@ enum class AutofillInputType(val heuristics: List<AutofillHeuristic>) {
     Password(mutableListOf<AutofillHeuristic>().apply {
         defaults(View.AUTOFILL_HINT_PASSWORD, "password")
         autofillHint(10000, "newPassword", true)
+        autofillHint(10000, "new-password", true)
         autofillHint(10000, "newUsername", true)
         htmlHints(listOf("pass", "password", "current-password", "current_password"))
         htmlAttribute(450, "autocomplete", "current-password")
         htmlAttribute(400, "type", "password")
-        heuristic(240, "text variation password") { inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) }
-        heuristic(239, "text variation web password") {  inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) }
-        heuristic(238, "text variation visible password") { inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) }
+        heuristic(240, "text variation password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) }
+        heuristic(239, "text variation web password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) }
+        heuristic(238, "text variation visible password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) }
         htmlAttributeContains(260, listOf("name", "id", "placeholder"), passwordHints)
         nonAutofillHint(200, passwordHints)
         contentDescription(300, passwordHints)
@@ -637,13 +678,14 @@ enum class AutofillInputType(val heuristics: List<AutofillHeuristic>) {
     }),
     NewPassword(mutableListOf<AutofillHeuristic>().apply {
         defaults("newPassword", "password")
+        autofillHint(900, "new-password")
         autofillHint(10000, "password", true)
         htmlHints(listOf("newpassword", "new-password", "new_password"))
         htmlAttribute(450, "autocomplete", "new-password")
         htmlAttribute(400, "type", "password")
-        heuristic(240, "text variation password") { inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) }
-        heuristic(239, "text variation web password") {  inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) }
-        heuristic(238, "text variation visible password") { inputType.hasFlag(android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) }
+        heuristic(240, "text variation password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) }
+        heuristic(239, "text variation web password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) }
+        heuristic(238, "text variation visible password") { inputType.hasTextVariation(android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) }
         htmlAttributeContains(260, listOf("name", "id", "placeholder"), passwordHints)
         nonAutofillHint(200, passwordHints)
         contentDescription(300, passwordHints)
@@ -651,6 +693,10 @@ enum class AutofillInputType(val heuristics: List<AutofillHeuristic>) {
 }
 
 inline fun Int?.hasFlag(flag: Int) = this != null && flag and this == flag
+inline fun Int?.hasTextVariation(variation: Int) =
+    this != null &&
+        (this and android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_TEXT &&
+        (this and android.text.InputType.TYPE_MASK_VARIATION) == variation
 inline fun Int.withFlag(flag: Int) = this or flag
 inline fun Int.minusFlag(flag: Int) = this and flag.inv()
 

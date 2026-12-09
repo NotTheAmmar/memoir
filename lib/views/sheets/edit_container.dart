@@ -1,20 +1,19 @@
-import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/password_generator.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/views/sheets/widgets/linked_sites_editor.dart';
 import 'package:memoir/views/sheets/widgets/password_tools.dart';
-import 'package:memoir/views/sheets/widgets/sheet.dart';
-import 'package:memoir/models/container.dart' as my;
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
-/// ModalBottomSheet for editing a [my.Container]
-///
-/// Field order: Name → Username → Password → URL → Notes
+/// Full-screen page for editing an existing [my.Container].
 class EditContainerSheet extends StatefulWidget {
-  /// [my.Container] to be edited
   final my.Container container;
 
   const EditContainerSheet({super.key, required this.container});
@@ -24,41 +23,21 @@ class EditContainerSheet extends StatefulWidget {
 }
 
 class _EditContainerSheetState extends State<EditContainerSheet> {
-  /// Form Key for validation
   final GlobalKey<FormState> _key = GlobalKey();
 
-  /// Controller for `Name` form field
   final TextEditingController _nameCtrl = TextEditingController();
-
-  /// Controller for `Username` form field
   final TextEditingController _usernameCtrl = TextEditingController();
-
-  /// Controller for `Email` form field
   final TextEditingController _emailCtrl = TextEditingController();
-
-  /// Controller for `Phone` form field
   final TextEditingController _phoneCtrl = TextEditingController();
-
-  /// Controller for `Password` form field
   final TextEditingController _passwordCtrl = TextEditingController();
-
-  /// Controller for `URL` form field
   final TextEditingController _urlCtrl = TextEditingController();
-
-  /// Controller for `Notes` form field
   final TextEditingController _notesCtrl = TextEditingController();
 
-  /// Indicates the Password Strength
   String _passwordStatus = '';
-
-  /// Color of the current Password Strength
   Color _passwordStatusColor = Colors.grey;
-
-  /// Indicates if the `name` already exists for validation of the `name` field
   bool _isNameDuplicate = false;
-
-  /// Websites/apps where this account is used for login
   late List<String> _linkedSites;
+  late List<String> _categories;
 
   @override
   void initState() {
@@ -75,6 +54,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
     _urlCtrl.text = widget.container.url;
     _notesCtrl.text = widget.container.notes;
     _linkedSites = List.of(widget.container.linkedSites);
+    _categories = List.of(widget.container.categories);
   }
 
   @override
@@ -93,69 +73,57 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
     super.dispose();
   }
 
-  /// Listener to update the password strength whenever the password is updated
   void _passwordListener() {
     final (status, color) = PasswordGenerator.getStatus(_passwordCtrl.text);
-
     setState(() {
       _passwordStatus = status;
       _passwordStatusColor = color;
     });
   }
 
-  /// Listener to rebuild so the favicon preview updates when URL changes
   void _urlListener() => setState(() {});
 
-  /// Updates the [my.Container] and closes the ModalBottomSheet
-  ///
-  /// It first validates the form data
   void _updateContainer() {
-    final Future<bool> result = SQLite.doesNameExists(
-      _nameCtrl.text,
-      id: widget.container.id,
-    );
-
-    result.then((value) {
+    SQLite.doesNameExists(_nameCtrl.text, id: widget.container.id).then((
+      value,
+    ) {
       _isNameDuplicate = value;
 
       if (!_key.currentState!.validate()) return;
 
       final String url = _urlCtrl.text.trim();
-      final String faviconUrl = url.isNotEmpty
-          ? FaviconWidget.faviconUrlFromDomain(url)
-          : widget.container.faviconUrl;
+      final String faviconUrl =
+          url.isNotEmpty
+              ? FaviconWidget.faviconUrlFromDomain(url)
+              : widget.container.faviconUrl;
 
-      final Future<void> updateResult = SQLite.updateContainer(my.Container(
-        id: widget.container.id,
-        name: _nameCtrl.text,
-        username: _usernameCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        password: _passwordCtrl.text,
-        url: url,
-        notes: _notesCtrl.text.trim(),
-        faviconUrl: faviconUrl,
-        linkedSites: _linkedSites,
-      ));
-
-      // Popping `true` to show SnackBar message for updating container
-      updateResult.then((_) {
+      SQLite.updateContainer(
+        my.Container(
+          id: widget.container.id,
+          name: _nameCtrl.text,
+          username: _usernameCtrl.text.trim(),
+          email: _emailCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim(),
+          password: _passwordCtrl.text,
+          url: url,
+          notes: _notesCtrl.text.trim(),
+          faviconUrl: faviconUrl,
+          linkedSites: _linkedSites,
+          categories: _categories,
+        ),
+      ).then((_) {
         if (!mounted) return;
         context.navigator.pop(true);
       });
     });
   }
 
-  /// Validates the `Name` form Field
   String? _validateName(String? value) {
     if (value == null || value.isEmpty) return "Required";
-
     if (_isNameDuplicate) return "Name Already Exists";
-
     return null;
   }
 
-  /// Validates the `Password` form field
   String? _validatePassword(String? value) {
     return value == null || value.isEmpty ? "Required" : null;
   }
@@ -164,169 +132,244 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
   Widget build(BuildContext context) {
     final String previewUrl = _urlCtrl.text.trim();
 
-    return Sheet(
-      children: [
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Text("Edit Container", style: context.textTheme.titleSmall),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: "Discard Changes",
-                onPressed: () => context.navigator.pop(),
-                icon: const FaIcon(FontAwesomeIcons.xmark),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: "Save Changes",
-                onPressed: _updateContainer,
-                icon: const FaIcon(FontAwesomeIcons.solidFloppyDisk),
-              ),
-            ),
-          ],
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: "Discard Changes",
+          onPressed: () => context.navigator.pop(),
+          icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
         ),
-        const Gap(20),
-        Form(
+        title: const Text("Edit Entry"),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              onPressed: _updateContainer,
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                ),
+              ),
+              child: const Text("Save"),
+            ),
+          ),
+        ],
+      ),
+      body: RetroBackdrop(
+        child: Form(
           key: _key,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Name ──────────────────────────────────────
-              TextFormField(
-                controller: _nameCtrl,
-                validator: _validateName,
-                decoration: InputDecoration(
-                  hintText: "Container's Name",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-                maxLines: 1,
-              ),
-              const Gap(12),
-
-              // ── Username ───────────────────────────────────
-              TextFormField(
-                controller: _usernameCtrl,
-                decoration: InputDecoration(
-                  hintText: "Username (optional)",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-                keyboardType: TextInputType.text,
-                maxLines: 1,
-              ),
-              const Gap(12),
-
-              // ── Email ──────────────────────────────────────
-              TextFormField(
-                controller: _emailCtrl,
-                decoration: InputDecoration(
-                  hintText: "Email (optional)",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                maxLines: 1,
-              ),
-              const Gap(12),
-
-              // ── Phone ──────────────────────────────────────
-              TextFormField(
-                controller: _phoneCtrl,
-                decoration: InputDecoration(
-                  hintText: "Phone (optional)",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
-                keyboardType: TextInputType.phone,
-                maxLines: 1,
-              ),
-              const Gap(12),
-
-              // ── Password ───────────────────────────────────
-              TextFormField(
-                controller: _passwordCtrl,
-                validator: _validatePassword,
-                decoration: InputDecoration(
-                  hintText: "Password",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                  suffixIcon: PasswordTools(
-                    randomPasswordSetter: (value) => _passwordCtrl.text = value,
-                  ),
-                  counterText: _passwordStatus,
-                  counterStyle: context.textTheme.bodySmall?.copyWith(
-                    color: _passwordStatusColor,
-                  ),
-                ),
-                maxLength: 256,
-                maxLines: 1,
-              ),
-              const Gap(4),
-
-              // ── URL ───────────────────────────────────────
-              Row(
-                children: [
-                  FaviconWidget(
-                    faviconUrl: FaviconWidget.faviconUrlFromDomain(previewUrl),
-                    size: 20,
-                  ),
-                  const Gap(8),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _urlCtrl,
-                      decoration: InputDecoration(
-                        hintText: "URL / Website",
-                        hintStyle: context.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Identity Card ─────────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("IDENTITY", style: context.textTheme.labelSmall),
+                        const Gap(12),
+                        TextFormField(
+                          controller: _nameCtrl,
+                          validator: _validateName,
+                          decoration: const InputDecoration(
+                            hintText: "Container's Name",
+                          ),
+                          maxLines: 1,
                         ),
-                        helperText: "e.g. reddit.com — used for web autofill & icon",
-                        helperStyle: context.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                          fontSize: 11,
+                        const Gap(12),
+                        TextFormField(
+                          controller: _usernameCtrl,
+                          decoration: const InputDecoration(
+                            hintText: "Username (optional)",
+                          ),
+                          keyboardType: TextInputType.text,
+                          maxLines: 1,
                         ),
-                      ),
-                      keyboardType: TextInputType.url,
-                      maxLines: 1,
+                        const Gap(12),
+                        TextFormField(
+                          controller: _emailCtrl,
+                          decoration: const InputDecoration(
+                            hintText: "Email (optional)",
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                          maxLines: 1,
+                        ),
+                        const Gap(12),
+                        TextFormField(
+                          controller: _phoneCtrl,
+                          decoration: const InputDecoration(
+                            hintText: "Phone (optional)",
+                          ),
+                          keyboardType: TextInputType.phone,
+                          maxLines: 1,
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-              const Gap(12),
-
-              // ── Linked Sites / Used On ────────────────────
-              LinkedSitesEditor(
-                sites: _linkedSites,
-                onChanged: (sites) => setState(() => _linkedSites = sites),
-              ),
-              const Gap(12),
-
-              // ── Notes ─────────────────────────────────────
-              TextFormField(
-                controller: _notesCtrl,
-                decoration: InputDecoration(
-                  hintText: "Notes (optional)",
-                  hintStyle: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.grey,
-                  ),
-                  alignLabelWithHint: true,
                 ),
-                keyboardType: TextInputType.multiline,
-                maxLines: 4,
-              ),
-            ],
+                const Gap(12),
+
+                // ── Password Card ─────────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              "PASSWORD",
+                              style: context.textTheme.labelSmall,
+                            ),
+                            const Spacer(),
+                            if (_passwordStatus.isNotEmpty)
+                              Text(
+                                _passwordStatus.toUpperCase(),
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  color: _passwordStatusColor,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const Gap(10),
+                        TextFormField(
+                          controller: _passwordCtrl,
+                          validator: _validatePassword,
+                          style: const TextStyle(
+                            fontFamily: MemoirTokens.monoFont,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: "Password",
+                            suffixIcon: PasswordTools(
+                              randomPasswordSetter:
+                                  (value) => _passwordCtrl.text = value,
+                            ),
+                          ),
+                          maxLength: 256,
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Gap(12),
+
+                // ── Category Card ─────────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: CategoryPicker(
+                      selectedCategories: _categories,
+                      onChanged: (cats) => setState(() => _categories = cats),
+                    ),
+                  ),
+                ),
+                const Gap(12),
+
+                // ── Apps & Sites Card ─────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "APPS & SITES",
+                          style: context.textTheme.labelSmall,
+                        ),
+                        const Gap(12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color:
+                                    context.colorScheme.surfaceContainerLowest,
+                                borderRadius: BorderRadius.circular(
+                                  MemoirTokens.controlRadius,
+                                ),
+                                border: Border.all(
+                                  color: context.colorScheme.outlineVariant,
+                                  width: 1,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: FaviconWidget(
+                                faviconUrl: FaviconWidget.faviconUrlFromDomain(
+                                  previewUrl,
+                                ),
+                                size: 20,
+                              ),
+                            ),
+                            const Gap(10),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _urlCtrl,
+                                decoration: InputDecoration(
+                                  hintText: "URL / Website",
+                                  helperText:
+                                      "e.g. reddit.com — used for web autofill & icon",
+                                  helperStyle: context.textTheme.bodySmall
+                                      ?.copyWith(
+                                        color:
+                                            context
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        fontSize: 11,
+                                      ),
+                                ),
+                                keyboardType: TextInputType.url,
+                                maxLines: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Gap(14),
+                        LinkedSitesEditor(
+                          sites: _linkedSites,
+                          onChanged:
+                              (sites) => setState(() => _linkedSites = sites),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Gap(12),
+
+                // ── Notes Card ────────────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("NOTES", style: context.textTheme.labelSmall),
+                        const Gap(10),
+                        TextFormField(
+                          controller: _notesCtrl,
+                          decoration: const InputDecoration(
+                            hintText: "Notes (optional)",
+                            alignLabelWithHint: true,
+                          ),
+                          keyboardType: TextInputType.multiline,
+                          maxLines: 4,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Gap(24),
+              ],
+            ),
           ),
         ),
-        const Gap(8),
-      ],
+      ),
     );
   }
 }

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -14,8 +14,9 @@ import 'package:memoir/views/screens/error.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:secure_app_switcher/secure_app_switcher.dart';
 
-const MethodChannel _autofillHostChannel =
-    MethodChannel('com.vaultasic.memoir/autofill_host');
+const MethodChannel _autofillHostChannel = MethodChannel(
+  'com.vaultasic.memoir/autofill_host',
+);
 
 /// Entry Point of the Application (normal launch via MainActivity)
 ///
@@ -27,16 +28,21 @@ void main() {
     return ErrorPage(errorDetails: errorDetails);
   };
 
-  Future.wait([
-    dotenv.load(),
-    SQLite.initDatabase(),
-    UserPreferences.initializeStorage(),
-    LocalAuthenticator.initialize(),
-  ]).then((_) {
-    SecureAppSwitcher.on();
-    AutofillHandler.initialize();
-    runApp(const App());
-  });
+  dotenv
+      .load()
+      .then((_) {
+        return Future.wait([
+          SQLite.initDatabase(),
+          UserPreferences.initializeStorage(),
+          LocalAuthenticator.initialize(),
+        ]);
+      })
+      .then((_) async {
+        await SQLite.migrateLegacyEncryptionIfNeeded();
+        SecureAppSwitcher.on();
+        AutofillHandler.initialize();
+        runApp(const App());
+      });
 }
 
 /// Dedicated Dart entry point for the cached [AutofillActivity] engine.
@@ -62,8 +68,34 @@ Future<void> autofillEntryPoint() async {
         return;
       }
 
+      final bool isNever = await AutofillHandler.fillRequestedNever;
+      final bool isGenerate = await AutofillHandler.fillRequestedGenerate;
       final bool isInteractive = await AutofillHandler.fillRequestedInteractive;
       final AutofillMetadata? metadata = await AutofillHandler.getMetadata();
+
+      if (isNever) {
+        final String target = AutofillHandler.extractPrimaryTarget(metadata);
+        if (target.isNotEmpty) {
+          await AutofillHandler.blockTarget(target);
+        }
+        stateNotifier.value = const AutofillIdleState();
+        await AutofillHandler.cancelOrFinish();
+        return;
+      }
+
+      if (AutofillHandler.isMetadataBlocked(metadata)) {
+        stateNotifier.value = const AutofillIdleState();
+        await AutofillHandler.cancelOrFinish();
+        return;
+      }
+
+      if (isGenerate) {
+        stateNotifier.value = AutofillGenerateState(
+          requestId: ++requestCounter,
+          metadata: metadata,
+        );
+        return;
+      }
 
       if (isInteractive) {
         stateNotifier.value = AutofillPickState(
@@ -73,7 +105,9 @@ Future<void> autofillEntryPoint() async {
         return;
       }
 
-      if (metadata?.saveInfo != null) {
+      final String capturedPassword =
+          metadata?.saveInfo?.password?.trim() ?? '';
+      if (metadata?.saveInfo != null && capturedPassword.isNotEmpty) {
         stateNotifier.value = AutofillSaveState(
           requestId: ++requestCounter,
           metadata: metadata!,
@@ -90,11 +124,12 @@ Future<void> autofillEntryPoint() async {
   }
 
   try {
+    await dotenv.load();
     await Future.wait([
-      dotenv.load(),
       SQLite.initDatabase(),
       UserPreferences.initializeStorage(),
     ]);
+    await SQLite.migrateLegacyEncryptionIfNeeded();
 
     runApp(AutofillCoordinatorApp(stateNotifier: stateNotifier));
 

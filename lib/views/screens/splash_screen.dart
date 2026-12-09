@@ -1,20 +1,17 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_exit_app/flutter_exit_app.dart';
-import 'package:memoir/models/assets.dart';
-import 'package:memoir/services/local_authenticator.dart';
-import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/user_preferences.dart';
+import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/routes.dart';
+import 'package:memoir/services/local_authenticator.dart';
+import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/sheets/confirm_action.dart';
-
-// The Stupid Future.delayed is getting called twice,
-// thus the bloody the local_auth is throwing an error,
-// it does seem harmful but freaking fix it Future ME.
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// SplashScreen Page
 ///
 /// Redirects to either [AuthenticationPage] or [SetupPage]
-/// depending on whether master password is set or not after `1.5` Seconds
+/// depending on whether the vault has been configured.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -22,45 +19,59 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _introCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  );
+  late final Animation<double> _fadeAnim = CurvedAnimation(
+    parent: _introCtrl,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<double> _scaleAnim = Tween<double>(
+    begin: 0.92,
+    end: 1.0,
+  ).animate(_fadeAnim);
+
   @override
   void initState() {
     super.initState();
+    _introCtrl.forward();
 
-    Future.delayed(
-      const Duration(seconds: 1, milliseconds: 500),
-      () {
-        if (LocalAuthenticator.canAuthenticate && UserPreferences.appLock) {
-          _authenticate();
-        } else {
-          _navigateToNextPage();
-        }
-      },
-    );
+    Future.delayed(const Duration(seconds: 1, milliseconds: 200), () {
+      if (!mounted) return;
+      if (LocalAuthenticator.canAuthenticate && UserPreferences.appLock) {
+        _authenticate();
+      } else {
+        _navigateToNextPage();
+      }
+    });
   }
 
-  /// To authenticate user with device biometrics
-  ///
-  /// If the user does not authenticate or fails,
-  /// and an BottomSheet is shown to give user another chance,
-  /// and if still the user does not authenticate the applications exit
+  @override
+  void dispose() {
+    _introCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Authenticates user with device biometrics before entering the vault.
   void _authenticate() {
     LocalAuthenticator.authenticate().then((value) {
+      if (!mounted) return;
       if (value) {
         _navigateToNextPage();
       } else {
         showModalBottomSheet<bool>(
-          elevation: 10,
+          elevation: 0,
           enableDrag: false,
           isDismissible: false,
           context: context,
           builder: (_) {
-            String content = "Unlock with ";
-            if (UserPreferences.fingerprintOnly) {
-              content += "Fingerprint";
-            } else {
-              content += "Pattern, PIN, Pattern, or Fingerprint";
-            }
+            final String content =
+                UserPreferences.fingerprintOnly
+                    ? "Unlock with Fingerprint"
+                    : "Unlock with PIN, Pattern, or Fingerprint";
 
             return ConfirmActionSheet(
               title: "App Locked",
@@ -80,9 +91,8 @@ class _SplashScreenState extends State<SplashScreen> {
     });
   }
 
-  /// Navigate to [AuthenticationPage] if master password already exists otherwise to [SetupPage]
   void _navigateToNextPage() {
-    if (UserPreferences.masterPassword.isEmpty) {
+    if (!UserPreferences.isVaultConfigured) {
       context.navigator.pushReplacementNamed(Routes.setup);
     } else {
       context.navigator.pushReplacementNamed(Routes.authentication);
@@ -92,22 +102,32 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(10),
+      body: RetroBackdrop(
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Hero(
-                // Linked to Login and SetupMasterPassword Logo
-                tag: 'Logo',
-                child: Image.asset(
-                  Assets.logo,
-                  width: context.mediaQuery.size.width * 0.75,
-                ),
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            child: ScaleTransition(
+              scale: _scaleAnim,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const MemoirLogoMark(
+                    size: 112,
+                    withHero: true,
+                    animateDial: true,
+                  ),
+                  const Gap(24),
+                  Text(
+                    "MEMOIR",
+                    style: context.textTheme.titleLarge?.copyWith(
+                      letterSpacing: 3,
+                    ),
+                  ),
+                  const Gap(6),
+                  Text("PERSONAL VAULT", style: context.textTheme.labelSmall),
+                ],
               ),
-              Text("Memoir", style: context.textTheme.titleLarge)
-            ],
+            ),
           ),
         ),
       ),

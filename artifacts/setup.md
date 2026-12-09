@@ -2,12 +2,13 @@
 
 ## Prerequisites
 
-- **Flutter SDK:** `/home/ammar/Flutter/sdk` (Dart >= 3.4.1)
+- **Flutter SDK:** `/home/ammar/Flutter/sdk` (Flutter 3.50.2 / Dart >= 3.7.0)
 - **Java / Gradle / AGP:**
   - JDK 25 (`25.0.4` / `25.0.5`)
   - Gradle `9.5.0` (`android/gradle/wrapper/gradle-wrapper.properties`)
-  - Android Gradle Plugin `9.1.1` (`android/settings.gradle`)
-  - Non-`app` plugin subprojects targeting `< 34` are bumped to `compileSdk = 34` in `android/build.gradle` (preserving `installed_apps` at 34).
+  - Android Gradle Plugin `9.3.1` (`android/settings.gradle`)
+  - Kotlin Gradle Plugin `2.4.20` (`android/settings.gradle`)
+  - Non-`app` plugin subprojects targeting `< 34` are bumped to `compileSdk = 34` in `android/build.gradle` (app targets `compileSdk = 37`).
 - **Environment File:** Copy `.env.example` to `.env` at the repo root and set a 32-character secret:
   ```env
   SHARED_PREFERENCES_ENCRYPTION_KEY=<32-char-key>

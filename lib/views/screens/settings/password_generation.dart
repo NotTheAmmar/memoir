@@ -1,6 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
+import 'package:memoir/extensions.dart';
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/screens/settings/widgets/expansion_list_tile.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Password Generation Settings
 class PasswordGenerationSettings extends StatefulWidget {
@@ -53,78 +57,118 @@ class _PasswordGenerationSettingsState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Password Generation")),
-      body: Column(
-        children: [
-          SwitchListTile(
-            value: UserPreferences.useLetters,
-            onChanged: _updateUseLetters,
-            title: const Text("Use Letters"),
-            subtitle: const Text("Whether random password will use letters"),
-          ),
-          SwitchListTile(
-            value: UserPreferences.includeUppercase,
-            onChanged: _updateIncludeUppercase,
-            title: const Text("Include Uppercase Letters"),
-            subtitle: const Text(
-              "Whether random password will use uppercase letters",
+      body: RetroBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            const RetroSectionHeader("Character Sets"),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    value: UserPreferences.useLetters,
+                    onChanged: _updateUseLetters,
+                    title: const Text("Use Letters"),
+                    subtitle: const Text("Include lowercase letters (a–z)"),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    value: UserPreferences.includeUppercase,
+                    onChanged: _updateIncludeUppercase,
+                    title: const Text("Include Uppercase Letters"),
+                    subtitle: const Text("Include uppercase letters (A–Z)"),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    value: UserPreferences.includeNumbers,
+                    onChanged: _updateIncludeNumbers,
+                    title: const Text("Include Numbers"),
+                    subtitle: const Text("Include numeric digits (0–9)"),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    value: UserPreferences.includeSpecialChars,
+                    onChanged: _updateIncludeSpecialChars,
+                    title: const Text("Include Special Characters"),
+                    subtitle: const Text("Include symbols (!@#\$%^&*)"),
+                  ),
+                ],
+              ),
             ),
-          ),
-          SwitchListTile(
-            value: UserPreferences.includeNumbers,
-            onChanged: _updateIncludeNumbers,
-            title: const Text("Include Numbers"),
-            subtitle: const Text("Whether random password will use numbers"),
-          ),
-          SwitchListTile(
-            value: UserPreferences.includeSpecialChars,
-            onChanged: _updateIncludeSpecialChars,
-            title: const Text("Include Special Characters"),
-            subtitle: const Text(
-                "Whether random password will use special characters"),
-          ),
-          ExpansionListTile(
-            title: "Length Range",
-            subtitle: "Minimum and Maximum values of Password Length",
-            children: [
-              Row(
+            const Gap(20),
+            const RetroSectionHeader("Length Constraints"),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
                 children: [
-                  Text("${UserPreferences.passwordLenRange.start.toInt()}"),
-                  Expanded(
-                    child: RangeSlider(
-                      values: UserPreferences.passwordLenRange,
-                      onChanged: _updatePasswordLenRange,
-                      min: 1,
-                      max: 256,
-                      divisions: 255,
-                    ),
+                  ExpansionListTile(
+                    title: "Length Range",
+                    subtitle:
+                        "${UserPreferences.passwordLenRange.start.toInt()} – ${UserPreferences.passwordLenRange.end.toInt()} characters",
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            "${UserPreferences.passwordLenRange.start.toInt()}",
+                            style: context.textTheme.labelMedium?.copyWith(
+                              fontFamily: MemoirTokens.monoFont,
+                            ),
+                          ),
+                          Expanded(
+                            child: RangeSlider(
+                              values: UserPreferences.passwordLenRange,
+                              onChanged: _updatePasswordLenRange,
+                              min: 1,
+                              max: 256,
+                              divisions: 255,
+                            ),
+                          ),
+                          Text(
+                            "${UserPreferences.passwordLenRange.end.toInt()}",
+                            style: context.textTheme.labelMedium?.copyWith(
+                              fontFamily: MemoirTokens.monoFont,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  Text("${UserPreferences.passwordLenRange.end.toInt()}"),
-                ],
-              )
-            ],
-          ),
-          ExpansionListTile(
-            title: "Length",
-            subtitle: "Random Password Length",
-            children: [
-              Row(
-                children: [
-                  Text("${UserPreferences.passwordLen.toInt()}"),
-                  Expanded(
-                    child: Slider(
-                      value: UserPreferences.passwordLen,
-                      onChanged: _updatePasswordLen,
-                      min: UserPreferences.passwordLenRange.start,
-                      max: UserPreferences.passwordLenRange.end,
-                      divisions: UserPreferences.passwordLenRange.end.toInt() -
-                          UserPreferences.passwordLenRange.start.toInt(),
-                    ),
+                  const Divider(),
+                  ExpansionListTile(
+                    title: "Default Length",
+                    subtitle:
+                        "${UserPreferences.passwordLen.toInt()} characters",
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            "${UserPreferences.passwordLen.toInt()}",
+                            style: context.textTheme.labelMedium?.copyWith(
+                              fontFamily: MemoirTokens.monoFont,
+                            ),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              value: UserPreferences.passwordLen,
+                              onChanged: _updatePasswordLen,
+                              min: UserPreferences.passwordLenRange.start,
+                              max: UserPreferences.passwordLenRange.end,
+                              divisions:
+                                  UserPreferences.passwordLenRange.end.toInt() -
+                                  UserPreferences.passwordLenRange.start
+                                      .toInt(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
-              )
-            ],
-          ),
-        ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -9,7 +9,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 data class AutofillPreferences(
         val enableDebug: Boolean = false,
         val enableSaving: Boolean = true,
-        val enableIMERequests: Boolean = true
+        val enableIMERequests: Boolean = true,
+        val blockedTargets: List<String> = emptyList()
 ) {
 
     companion object {
@@ -29,6 +30,49 @@ data class AutofillPreferences(
 
         fun fromJsonValue(data: Map<String, Any>): AutofillPreferences? =
             jsonAdapter.fromJsonValue(data)
+
+        fun normalizeTarget(raw: String): String {
+            var value = raw.trim().lowercase()
+            if (value.isEmpty()) return ""
+            value = value.replaceFirst(Regex("^https?://"), "")
+            value = value.split(Regex("[/?#]")).first()
+            if (!value.startsWith("[") && value.contains(":")) {
+                value = value.split(":").first()
+            }
+            if (value.startsWith("www.")) {
+                value = value.substring(4)
+            }
+            return value
+        }
+    }
+
+    fun isTargetBlocked(
+        packageNames: Collection<String>,
+        webDomains: Collection<WebDomain>
+    ): Boolean {
+        if (blockedTargets.isEmpty()) return false
+        val normalizedBlocked = blockedTargets.mapNotNull {
+            normalizeTarget(it).takeIf { item -> item.isNotEmpty() }
+        }
+        if (normalizedBlocked.isEmpty()) return false
+
+        for (pkg in packageNames) {
+            val normalizedPkg = normalizeTarget(pkg)
+            if (normalizedPkg.isNotEmpty() && normalizedBlocked.any { it == normalizedPkg }) {
+                return true
+            }
+        }
+
+        for (web in webDomains) {
+            val domain = normalizeTarget(web.domain)
+            if (domain.isEmpty()) continue
+            if (normalizedBlocked.any { blocked ->
+                    domain == blocked || domain.endsWith(".$blocked") || blocked.endsWith(".$domain")
+                }) {
+                return true
+            }
+        }
+        return false
     }
 
     fun saveToPreferences(prefs: SharedPreferences) {
@@ -76,4 +120,10 @@ class AutofillPreferenceStore private constructor(private val prefs: SharedPrefe
             field = value
             value.saveToPreferences(prefs)
         }
+
+    fun reload(): AutofillPreferences {
+        val latest = AutofillPreferences.fromPreferences(prefs)
+        autofillPreferences = latest
+        return latest
+    }
 }

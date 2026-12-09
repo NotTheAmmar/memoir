@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/extensions.dart';
@@ -86,14 +86,15 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
       if (query.isEmpty) {
         _filteredContainers = _allContainers;
       } else {
-        _filteredContainers = _allContainers.where((c) {
-          return c.name.toLowerCase().contains(query) ||
-              c.username.toLowerCase().contains(query) ||
-              c.email.toLowerCase().contains(query) ||
-              c.phone.toLowerCase().contains(query) ||
-              c.url.toLowerCase().contains(query) ||
-              c.linkedSites.any((s) => s.toLowerCase().contains(query));
-        }).toList();
+        _filteredContainers =
+            _allContainers.where((c) {
+              return c.name.toLowerCase().contains(query) ||
+                  c.username.toLowerCase().contains(query) ||
+                  c.email.toLowerCase().contains(query) ||
+                  c.phone.toLowerCase().contains(query) ||
+                  c.url.toLowerCase().contains(query) ||
+                  c.linkedSites.any((s) => s.toLowerCase().contains(query));
+            }).toList();
       }
     });
   }
@@ -163,11 +164,13 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
               ),
               subtitle: Text(
                 "Remember this site under the chosen account",
-                style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
-          const Gap(8),
+          const Gap(12),
 
           // ── Container List ─────────────────────────────────
           if (_loading)
@@ -180,33 +183,40 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 "No credentials found",
-                style: context.textTheme.bodyMedium,
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _filteredContainers.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, index) {
-                final my.Container c = _filteredContainers[index];
-                final String primaryId = c.username.isNotEmpty
-                    ? c.username
-                    : (c.email.isNotEmpty ? c.email : c.phone);
-                return ListTile(
-                  leading: FaviconWidget(faviconUrl: c.faviconUrl, size: 24),
-                  title: Text(c.name),
-                  subtitle: primaryId.isNotEmpty
-                      ? Text(
-                          primaryId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  onTap: () => _selectContainer(c),
-                );
-              },
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _filteredContainers.length,
+                separatorBuilder: (_, _) => const Divider(),
+                itemBuilder: (_, index) {
+                  final my.Container c = _filteredContainers[index];
+                  final String primaryId =
+                      c.username.isNotEmpty
+                          ? c.username
+                          : (c.email.isNotEmpty ? c.email : c.phone);
+                  return ListTile(
+                    leading: FaviconWidget(faviconUrl: c.faviconUrl, size: 24),
+                    title: Text(c.name),
+                    subtitle:
+                        primaryId.isNotEmpty
+                            ? Text(
+                              primaryId,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                            : null,
+                    onTap: () => _selectContainer(c),
+                  );
+                },
+              ),
             ),
         ],
 

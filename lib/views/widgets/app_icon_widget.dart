@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:installed_apps/app_info.dart';
 import 'package:memoir/extensions.dart';
@@ -13,11 +13,7 @@ class AppIconWidget extends StatefulWidget {
   /// Rendered square icon size in logical pixels
   final double size;
 
-  const AppIconWidget({
-    super.key,
-    required this.packageName,
-    this.size = 18,
-  });
+  const AppIconWidget({super.key, required this.packageName, this.size = 18});
 
   @override
   State<AppIconWidget> createState() => _AppIconWidgetState();
@@ -41,7 +37,9 @@ class _AppIconWidgetState extends State<AppIconWidget> {
   }
 
   Future<void> _loadApp() async {
-    final AppInfo? cached = InstalledAppsCache.findCachedApp(widget.packageName);
+    final AppInfo? cached = InstalledAppsCache.findCachedApp(
+      widget.packageName,
+    );
     if (cached != null && cached.icon != null && cached.icon!.isNotEmpty) {
       _appInfo = cached;
       return;
@@ -75,11 +73,12 @@ class _AppIconWidgetState extends State<AppIconWidget> {
         cacheWidth: cachePx,
         cacheHeight: cachePx,
         gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => FaIcon(
-          FontAwesomeIcons.android,
-          size: widget.size,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        errorBuilder:
+            (_, _, _) => FaIcon(
+              FontAwesomeIcons.android,
+              size: widget.size,
+              color: Theme.of(context).colorScheme.primary,
+            ),
       ),
     );
   }
@@ -115,7 +114,9 @@ class _AppPillLabelState extends State<AppPillLabel> {
   }
 
   Future<void> _loadApp() async {
-    final AppInfo? cached = InstalledAppsCache.findCachedApp(widget.packageName);
+    final AppInfo? cached = InstalledAppsCache.findCachedApp(
+      widget.packageName,
+    );
     if (cached != null) {
       _appInfo = cached;
       return;
@@ -130,9 +131,10 @@ class _AppPillLabelState extends State<AppPillLabel> {
 
   @override
   Widget build(BuildContext context) {
-    final String label = _appInfo?.name.trim().isNotEmpty == true
-        ? _appInfo!.name
-        : widget.packageName;
+    final String label =
+        _appInfo?.name.trim().isNotEmpty == true
+            ? _appInfo!.name
+            : widget.packageName;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 220),
