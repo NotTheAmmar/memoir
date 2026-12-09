@@ -180,4 +180,60 @@ void main() {
       );
     });
   });
+
+  group('Transitional v2 passphrase & legacy v1 RSA backups', () {
+    test('encryptBackupWithPassphrase & decryptBackupWithPassphrase round-trip and reject wrong passphrase', () async {
+      const String payload =
+          '[{"name":"GitHub","password":"pw","category":"Dev"}]';
+      const String passphrase = 'my-backup-passphrase';
+
+      final String encoded = await Encryptor.encryptBackupWithPassphrase(
+        payload,
+        passphrase,
+      );
+
+      expect(
+        Encryptor.detectBackupFormat(encoded),
+        BackupFormat.passphraseV2,
+      );
+
+      final Map<String, dynamic> envelope = jsonDecode(
+        utf8.decode(base64Decode(encoded)),
+      ) as Map<String, dynamic>;
+      expect(envelope['v'], 2);
+      expect(envelope['kdf'], 'argon2id');
+      expect(envelope['cipher'], 'aes-256-gcm');
+      expect(base64Decode(envelope['salt'] as String).length, 16);
+      expect(base64Decode(envelope['nonce'] as String).length, 12);
+
+      expect(
+        await Encryptor.decryptBackupWithPassphrase(encoded, passphrase),
+        payload,
+      );
+
+      await expectLater(
+        Encryptor.decryptBackupWithPassphrase(encoded, 'wrong-passphrase'),
+        throwsA(isA<crypto.SecretBoxAuthenticationError>()),
+      );
+    });
+
+    test('detectBackupFormat identifies legacy RSA v1 backups and decrypts cleanly', () async {
+      UserPreferences.aesKey = '';
+      UserPreferences.privateKey = '';
+      UserPreferences.publicKey = '';
+      await Encryptor.initializeKeys('MasterPass#123');
+
+      const String payload = '[{"name":"LegacyEntry","password":"old"}]';
+      final String legacyBin = Encryptor.encryptFile(
+        payload,
+        UserPreferences.publicKey,
+      );
+
+      expect(
+        Encryptor.detectBackupFormat(legacyBin),
+        BackupFormat.legacyRsaV1,
+      );
+      expect(Encryptor.decryptFile(legacyBin, null), payload);
+    });
+  });
 }

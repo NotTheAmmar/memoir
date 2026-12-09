@@ -47,7 +47,7 @@ When the user sets their Master Password on `SetupPage`, `Encryptor.initializeKe
 
 ### Encrypted vs. Plaintext Fields
 - **Encrypted:** `username`, `email`, `phone`, `notes` (each when non-empty), and `password`.
-- **Plaintext:** `id`, `name`, `url`, `favicon_url`, `linked_sites` (kept in plaintext so `SQLite.findMatchingContainers` can match domains/package names without decrypting unrelated rows).
+- **Plaintext:** `id`, `name`, `url`, `favicon_url`, `linked_sites`, `category` (kept in plaintext so `SQLite.findMatchingContainers` and vault category filters operate without decrypting unrelated rows).
 
 ### Per-Field AES-256-GCM Format (`Encryptor.encryptPassword` / `decryptPassword`)
 - **Algorithm:** Authenticated **AES-256-GCM** (`cryptography` / `cryptography_flutter`) using `UserPreferences.aesKey`.
@@ -57,42 +57,31 @@ When the user sets their Master Password on `SetupPage`, `Encryptor.initializeKe
 
 ---
 
-## 3. Backup & Restore (`.bin` Hybrid Encryption)
+## 3. Backup & Restore (Transitional v2 Passphrase + Legacy v1 RSA)
 
-Memoir uses hybrid **AES-CBC + RSA** encryption for backups because RSA cannot directly encrypt arbitrarily large JSON payloads.
+During `v3.5.0`, Memoir defaults to **RSA-free passphrase backups (v2)** while retaining **legacy RSA backups (v1)** for smooth migration (RSA support is scheduled for removal in `v4.0.0`).
 
-### Export / Backup (`BackupRestoreSettings._exportContainers` + `Encryptor.encryptFile`)
-1. Reads and decrypts all containers via `SQLite.getContainers()`.
-2. Encodes the list as JSON (`jsonEncode(containers)` -> array of `Container.toJson()` objects, excluding `id`).
-3. Prompts the user for the recipient's **RSA public key** via QR scanner or clipboard (`PublicKeyScannerSheet`).
-4. Inside `Encryptor.encryptFile(jsonData, publicKey)`:
-   - Generates a random 32-byte AES key and a random 16-byte IV.
-   - Encrypts `jsonData` with AES-256-CBC (`encrypted.base64`).
-   - Encrypts the base64 AES key with the provided RSA public key (`rsa.encrypt`).
-   - Wraps `{ "key": <rsaEncryptedAesKey>, "iv": <ivBase64>, "data": <aesEncryptedBase64> }` as JSON, UTF-8 encodes it, and base64-encodes the envelope.
-5. Writes the result to `Documents/Memoir/Backup <YYYY-MM-DD>.bin` (requires storage permissions via `checkPermissions()`).
+### Format v2 — Passphrase Backup (Default)
+1. **Export (`BackupRestoreSettings._onBackupTapped` + `Encryptor.encryptBackupWithPassphrase`):**
+   - Prompts via `BackupPassphraseSheet` for either the verified **Master Password** or a **custom passphrase**.
+   - Generates a random 16-byte `salt`, derives a 256-bit key with **Argon2id** (`parallelism: 4`, `memory: 32 MiB`, `iterations: 3`, `hashLength: 32`), and encrypts the container JSON with **AES-256-GCM** (12-byte random `nonce`, 16-byte MAC tag appended to ciphertext).
+   - Wraps `{ "v": 2, "kdf": "argon2id", "salt": <b64>, "nonce": <b64>, "cipher": "aes-256-gcm", "data": <b64(ct+mac)> }` as UTF-8 JSON and base64-encodes the envelope into `Documents/Memoir/Backup <YYYY-MM-DD>.bin`.
 
-### Import / Restore (`BackupRestoreSettings._importContainers` + `Encryptor.decryptFile`)
-1. Prompts the user to pick a `.bin` file (`FilePicker`).
-2. If `UserPreferences.promptPrivateKey` is enabled, prompts for a custom RSA private key (`PrivateKeySheet`); otherwise uses `UserPreferences.privateKey`.
-3. Inside `Encryptor.decryptFile(encryptedData, privateKey)`:
-   - Base64-decodes and UTF-8-decodes the envelope JSON (`key`, `iv`, `data`).
-   - RSA-decrypts `key` using the private key to recover the base64 AES key.
-   - AES-CBC decrypts `data` using the recovered AES key and `iv` back into the container JSON array.
-4. Iterates through each container entry:
-   - **New name:** Inserts via `SQLite.addContainer(...)` (re-encrypting `username`, `password`, and `notes` with the current device's `UserPreferences.aesKey`). Missing optional fields (`username`, `url`, `notes`, `favicon_url`, `linked_sites`) default to empty for backward compatibility with older backups.
+### Format v1 — Legacy RSA Hybrid Backup (Deprecated)
+- Still available via **"Legacy RSA Backup (Deprecated)"** in `BackupRestoreSettings`.
+- Generates a random 32-byte AES key + 16-byte IV, encrypts JSON with AES-256-CBC, encrypts the base64 AES key with the recipient RSA public key (`PublicKeyScannerSheet`), and wraps `{ "key", "iv", "data" }` base64-encoded.
+
+### Import / Restore (`BackupRestoreSettings._onRestoreTapped`)
+1. Prompts the user to pick a `.bin` file (`FilePicker.pickFile`).
+2. `Encryptor.detectBackupFormat` inspects the decoded envelope (`v: 2` -> `passphraseV2`, `{key, iv, data}` -> `legacyRsaV1`) and prompts for either the passphrase (`BackupPassphraseSheet`) or RSA private key (`PrivateKeySheet` / device key).
+3. Iterates through each container entry:
+   - **New name:** Inserts via `SQLite.addContainer(...)` (re-encrypting `username`, `email`, `phone`, `password`, and `notes` with the current device's `UserPreferences.aesKey`). Missing optional fields default to empty, and legacy v1–v4 entries without a `category` key are auto-categorized via `ContainerCategories.suggest`.
    - **Duplicate name:** Resolves according to user preferences (`showOverrideChoice` -> prompt via `ConfirmActionSheet`, or `keepNewPassword` -> `SQLite.overridePassword`).
 
 ---
 
 ## 4. Standalone Disaster Recovery (Without the App)
 
-A `.bin` backup does **not** depend on `.env`, `EncryptedSharedPreferences`, or your Master Password. With only:
-1. The `Backup YYYY-MM-DD.bin` file, and
-2. Your exported **Private Key** (`base64(utf8(pemPKCS1))` from `UserPreferences.privateKey`),
-
-all credentials can be recovered offline using a standalone script (Dart or Python):
-1. Base64-decode the `.bin` file and parse the JSON envelope (`key`, `iv`, `data`).
-2. Base64-decode your Private Key string to get the PKCS#1 RSA PEM (`-----BEGIN RSA PRIVATE KEY-----...`).
-3. RSA-decrypt `key` with the private key to recover the base64-encoded 32-byte AES key.
-4. AES-256-CBC decrypt `data` using that AES key and base64-decoded `iv` to obtain the full plaintext JSON array of containers (`name`, `username`, `password`, `url`, `notes`, `favicon_url`, `linked_sites`).
+A `.bin` backup does **not** depend on `.env`, `EncryptedSharedPreferences`, or device hardware:
+- **For v2 Passphrase Backups:** With the `Backup YYYY-MM-DD.bin` file and your passphrase/Master Password, base64-decode the JSON envelope, derive the 32-byte key via Argon2id (`p=4, m=32768 KiB, t=3`, `salt`), and AES-256-GCM decrypt `data` (last 16 bytes = MAC tag) using `nonce`.
+- **For Legacy v1 RSA Backups:** With the `.bin` file and exported RSA Private Key (`base64(utf8(pemPKCS1))`), base64-decode the envelope, RSA-decrypt `key`, and AES-256-CBC decrypt `data` using `iv`.

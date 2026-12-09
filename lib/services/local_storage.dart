@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Call [initialize] before storing data
 class LocalStorage {
+  bool _initialized = false;
+
   /// For Storing data in unsecured format, mainly for insensitive data
   late final SharedPreferences _preferences;
 
@@ -21,6 +23,7 @@ class LocalStorage {
   /// - truncate to 16 chars if longer
   /// - right-pad with underscores if shorter
   Future<void> initialize() async {
+    if (_initialized) return;
     _preferences = await SharedPreferences.getInstance();
 
     final String rawKey = dotenv.env["SHARED_PREFERENCES_ENCRYPTION_KEY"]!;
@@ -30,6 +33,7 @@ class LocalStorage {
 
     await EncryptedSharedPreferences.initialize(aesKey);
     _securePreferences = EncryptedSharedPreferences.getInstance();
+    _initialized = true;
   }
 
   /// Returns a `bool` value for the specified [key]

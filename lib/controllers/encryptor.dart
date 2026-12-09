@@ -7,6 +7,15 @@ import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:memoir/services/user_preferences.dart';
 import 'package:rsa_encrypt/rsa_encrypt.dart' as rsa;
 
+/// Supported `.bin` backup encryption formats during the v3.5 transition.
+enum BackupFormat {
+  /// v3.5+ Argon2id (random 16B salt) + AES-256-GCM passphrase backup
+  passphraseV2,
+
+  /// Legacy v1.x–v3.0 RSA + AES-256-CBC backup
+  legacyRsaV1,
+}
+
 /// Handles key derivation, vault field encryption/decryption, and backup crypto.
 ///
 /// Call [initializeKeys] when creating a new vault.
@@ -268,5 +277,104 @@ abstract final class Encryptor {
     ));
 
     return encrypter.decrypt64(jsonData["data"], iv: iv);
+  }
+
+  /// Detects whether [encodedBackup] is a v3.5+ passphrase backup (`v: 2`)
+  /// or a legacy RSA backup (`{key, iv, data}`).
+  static BackupFormat detectBackupFormat(String encodedBackup) {
+    final String rawJson = utf8.decode(base64Decode(encodedBackup.trim()));
+    final dynamic decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid backup envelope');
+    }
+
+    if (decoded['v'] == 2) {
+      return BackupFormat.passphraseV2;
+    }
+    if (decoded.containsKey('key') &&
+        decoded.containsKey('iv') &&
+        decoded.containsKey('data')) {
+      return BackupFormat.legacyRsaV1;
+    }
+    throw const FormatException('Unrecognized backup format');
+  }
+
+  /// Encrypts [data] using Argon2id (random 16-byte salt) and AES-256-GCM
+  /// keyed from [passphrase], returning a base64-encoded v2 `.bin` envelope.
+  static Future<String> encryptBackupWithPassphrase(
+    String data,
+    String passphrase,
+  ) async {
+    if (passphrase.isEmpty) {
+      throw ArgumentError.value(passphrase, 'passphrase', 'Must not be empty');
+    }
+
+    final Uint8List salt = generateRandomBytes(_saltLength);
+    final Uint8List keyBytes = await deriveKeyBytes(passphrase, salt);
+    final crypto.SecretBox box = await _aesGcm.encrypt(
+      utf8.encode(data),
+      secretKey: crypto.SecretKey(keyBytes),
+    );
+
+    final Uint8List cipherAndMac = Uint8List.fromList([
+      ...box.cipherText,
+      ...box.mac.bytes,
+    ]);
+
+    final Map<String, dynamic> envelope = {
+      'v': 2,
+      'kdf': 'argon2id',
+      'salt': base64Encode(salt),
+      'nonce': base64Encode(box.nonce),
+      'cipher': 'aes-256-gcm',
+      'data': base64Encode(cipherAndMac),
+    };
+
+    return base64Encode(utf8.encode(jsonEncode(envelope)));
+  }
+
+  /// Decrypts a base64-encoded v2 `.bin` backup envelope using [passphrase].
+  ///
+  /// Throws [crypto.SecretBoxAuthenticationError] if [passphrase] is wrong
+  /// or the ciphertext was modified, and [FormatException] for invalid envelopes.
+  static Future<String> decryptBackupWithPassphrase(
+    String encodedBackup,
+    String passphrase,
+  ) async {
+    final String rawJson = utf8.decode(base64Decode(encodedBackup.trim()));
+    final dynamic decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid backup envelope');
+    }
+
+    if (decoded['v'] != 2 ||
+        decoded['kdf'] != 'argon2id' ||
+        decoded['cipher'] != 'aes-256-gcm') {
+      throw const FormatException('Unsupported backup format');
+    }
+
+    final Uint8List salt = base64Decode(decoded['salt'] as String);
+    final Uint8List nonce = base64Decode(decoded['nonce'] as String);
+    final Uint8List cipherAndMac = base64Decode(decoded['data'] as String);
+
+    if (nonce.length != _gcmNonceLength || cipherAndMac.length < _gcmMacLength) {
+      throw const FormatException('Malformed backup payload');
+    }
+
+    final int cipherLength = cipherAndMac.length - _gcmMacLength;
+    final Uint8List cipherText = cipherAndMac.sublist(0, cipherLength);
+    final Uint8List macBytes = cipherAndMac.sublist(cipherLength);
+
+    final Uint8List keyBytes = await deriveKeyBytes(passphrase, salt);
+    final crypto.SecretBox box = crypto.SecretBox(
+      cipherText,
+      nonce: nonce,
+      mac: crypto.Mac(macBytes),
+    );
+    final List<int> plainBytes = await _aesGcm.decrypt(
+      box,
+      secretKey: crypto.SecretKey(keyBytes),
+    );
+    return utf8.decode(plainBytes);
   }
 }
