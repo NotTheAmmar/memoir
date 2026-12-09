@@ -28,17 +28,21 @@ void main() {
     return ErrorPage(errorDetails: errorDetails);
   };
 
-  Future.wait([
-    dotenv.load(),
-    SQLite.initDatabase(),
-    UserPreferences.initializeStorage(),
-    LocalAuthenticator.initialize(),
-  ]).then((_) async {
-    await SQLite.migrateLegacyEncryptionIfNeeded();
-    SecureAppSwitcher.on();
-    AutofillHandler.initialize();
-    runApp(const App());
-  });
+  dotenv
+      .load()
+      .then((_) {
+        return Future.wait([
+          SQLite.initDatabase(),
+          UserPreferences.initializeStorage(),
+          LocalAuthenticator.initialize(),
+        ]);
+      })
+      .then((_) async {
+        await SQLite.migrateLegacyEncryptionIfNeeded();
+        SecureAppSwitcher.on();
+        AutofillHandler.initialize();
+        runApp(const App());
+      });
 }
 
 /// Dedicated Dart entry point for the cached [AutofillActivity] engine.
@@ -64,8 +68,19 @@ Future<void> autofillEntryPoint() async {
         return;
       }
 
+      final bool isNever = await AutofillHandler.fillRequestedNever;
       final bool isInteractive = await AutofillHandler.fillRequestedInteractive;
       final AutofillMetadata? metadata = await AutofillHandler.getMetadata();
+
+      if (isNever) {
+        final String target = AutofillHandler.extractPrimaryTarget(metadata);
+        if (target.isNotEmpty) {
+          await AutofillHandler.blockTarget(target);
+        }
+        stateNotifier.value = const AutofillIdleState();
+        await AutofillHandler.cancelOrFinish();
+        return;
+      }
 
       if (AutofillHandler.isMetadataBlocked(metadata)) {
         stateNotifier.value = const AutofillIdleState();
@@ -100,8 +115,8 @@ Future<void> autofillEntryPoint() async {
   }
 
   try {
+    await dotenv.load();
     await Future.wait([
-      dotenv.load(),
       SQLite.initDatabase(),
       UserPreferences.initializeStorage(),
     ]);

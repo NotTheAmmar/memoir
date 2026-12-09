@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -184,5 +185,45 @@ void main() {
       expect(saveResult, isFalse);
       expect(UserPreferences.isAutofillTargetBlocked('com.duolingo'), isTrue);
     });
+
+    testWidgets(
+      'selected FilterChip text stays distinct from fill in dark mode',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: Center(
+                child: FilterChip(
+                  label: const Text('Websites'),
+                  selected: true,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+          find.text('Websites'),
+        );
+        final Material chipMaterial = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(FilterChip),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        final Color? labelColor = paragraph.text.style?.color;
+        final Color? selectedFill =
+            chipMaterial.color ?? darkTheme.chipTheme.selectedColor;
+
+        expect(labelColor, isNotNull);
+        expect(selectedFill, isNotNull);
+        expect(labelColor, isNot(equals(selectedFill)));
+        expect(labelColor, isNot(equals(Colors.white)));
+      },
+    );
   });
 }

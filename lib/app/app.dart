@@ -23,53 +23,6 @@ import 'package:secure_app_switcher/secure_app_switcher.dart';
 class App extends StatelessWidget {
   const App({super.key});
 
-  Route<dynamic> _onGenerateRoute(RouteSettings settings) {
-    final Widget page = switch (settings.name) {
-      Routes.splashScreen => const SplashScreen(),
-      Routes.setup => const SetupPage(),
-      Routes.passwordSetup => const PasswordSetupPage(),
-      Routes.authentication => const AuthenticationPage(),
-      Routes.vault => const SecureAppSwitcherPage(child: VaultPage()),
-      Routes.settings => const Settings(),
-      Routes.appearanceSettings => const AppearanceSettings(),
-      Routes.passwordGenerationSettings => const PasswordGenerationSettings(),
-      Routes.securitySettings => const SecureAppSwitcherPage(
-        child: SecuritySettings(),
-      ),
-      Routes.backupRestoreSettings => const BackupRestoreSettings(),
-      Routes.developerSettings => const DeveloperSettings(),
-      Routes.autofillSettings => const AutofillSettings(),
-      Routes.qrScanner => const QRScannerPage(),
-      _ => const SplashScreen(),
-    };
-
-    final bool fadeOnly =
-        settings.name == Routes.authentication ||
-        settings.name == Routes.setup ||
-        settings.name == Routes.vault;
-
-    return PageRouteBuilder(
-      settings: settings,
-      transitionDuration: Duration(milliseconds: fadeOnly ? 300 : 220),
-      reverseTransitionDuration: const Duration(milliseconds: 200),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (_, animation, _, child) {
-        final Animation<double> eased = animation.drive(
-          CurveTween(curve: Curves.easeOutCubic),
-        );
-        final Widget faded = FadeTransition(opacity: eased, child: child);
-        if (fadeOnly) return faded;
-
-        return SlideTransition(
-          position: eased.drive(
-            Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero),
-          ),
-          child: faded,
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -83,7 +36,27 @@ class App extends StatelessWidget {
           themeMode: UserPreferences.themeMode,
           navigatorObservers: [secureAppSwitcherRouteObserver],
           initialRoute: Routes.splashScreen,
-          onGenerateRoute: _onGenerateRoute,
+          routes: {
+            Routes.splashScreen: (_) => const SplashScreen(),
+            Routes.setup: (_) => const SetupPage(),
+            Routes.passwordSetup: (_) => const PasswordSetupPage(),
+            Routes.authentication: (_) => const AuthenticationPage(),
+            Routes.vault: (_) {
+              return const SecureAppSwitcherPage(child: VaultPage());
+            },
+            Routes.settings: (_) => const Settings(),
+            Routes.appearanceSettings: (_) => const AppearanceSettings(),
+            Routes.passwordGenerationSettings: (_) {
+              return const PasswordGenerationSettings();
+            },
+            Routes.securitySettings: (_) {
+              return const SecureAppSwitcherPage(child: SecuritySettings());
+            },
+            Routes.backupRestoreSettings: (_) => const BackupRestoreSettings(),
+            Routes.developerSettings: (_) => const DeveloperSettings(),
+            Routes.autofillSettings: (_) => const AutofillSettings(),
+            Routes.qrScanner: (_) => const QRScannerPage(),
+          },
         );
       },
     );

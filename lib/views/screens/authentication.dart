@@ -25,6 +25,16 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
   bool _verifying = false;
 
   @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _focusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _focusNode.dispose();
     super.dispose();
@@ -96,7 +106,6 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                             const Gap(8),
                             TextField(
                               autofillHints: null,
-                              autofocus: true,
                               focusNode: _focusNode,
                               style: const TextStyle(
                                 fontFamily: MemoirTokens.monoFont,

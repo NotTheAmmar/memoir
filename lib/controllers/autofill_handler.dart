@@ -202,6 +202,9 @@ abstract final class AutofillHandler {
   static Future<bool> get fillRequestedInteractive =>
       _service.fillRequestedInteractive;
 
+  /// Checks if the user tapped "Never" on the system autofill save prompt
+  static Future<bool> get fillRequestedNever => _service.fillRequestedNever;
+
   /// Notifies Android that a save operation is complete
   static Future<void> onSaveComplete() {
     return _service.onSaveComplete();

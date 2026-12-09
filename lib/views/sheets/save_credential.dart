@@ -317,6 +317,21 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
             ),
           ),
         ] else ...[
+          if (previewUrl.isNotEmpty || widget.initialUrl.isNotEmpty) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _neverAskForTarget,
+                icon: const FaIcon(FontAwesomeIcons.ban, size: 14),
+                label: Text(
+                  "Never ask for ${UserPreferences.normalizeAutofillTarget(previewUrl.isNotEmpty ? previewUrl : widget.initialUrl)}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const Gap(12),
+          ],
           if (_matchingExisting != null) ...[
             Card(
               clipBehavior: Clip.antiAlias,
@@ -461,21 +476,6 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                           _categories = cats;
                           _categoryManuallySet = true;
                         }),
-                  ),
-                ],
-                if (previewUrl.isNotEmpty || widget.initialUrl.isNotEmpty) ...[
-                  const Gap(12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _neverAskForTarget,
-                      icon: const FaIcon(FontAwesomeIcons.ban, size: 14),
-                      label: Text(
-                        "Never ask for ${UserPreferences.normalizeAutofillTarget(previewUrl.isNotEmpty ? previewUrl : widget.initialUrl)}",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
                   ),
                 ],
               ],

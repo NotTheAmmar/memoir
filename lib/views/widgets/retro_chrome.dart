@@ -92,21 +92,31 @@ class _RetroBackdropState extends State<RetroBackdrop>
     );
     final bool animated = _shouldAnimate(context, effect);
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (_, child) {
-        return CustomPaint(
-          painter: _RetroPatternPainter(
-            effect: effect,
-            color: patternColor,
-            accentColor: accentHighlight,
-            progress: animated ? _controller.value : 0.0,
-            animated: animated,
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (_, _) {
+                  return CustomPaint(
+                    painter: _RetroPatternPainter(
+                      effect: effect,
+                      color: patternColor,
+                      accentColor: accentHighlight,
+                      progress: animated ? _controller.value : 0.0,
+                      animated: animated,
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
-          child: child,
-        );
-      },
-      child: widget.child,
+        ),
+        widget.child,
+      ],
     );
   }
 }

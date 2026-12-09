@@ -88,6 +88,10 @@ class AutofillService {
         true;
   }
 
+  Future<bool> get fillRequestedNever async {
+    return (await _channel.invokeMethod<bool>('fillRequestedNever')) == true;
+  }
+
   Future<AutofillMetadata?> get autofillMetadata async {
     final result = await _channel
         .invokeMethod<Map<dynamic, dynamic>>('getAutofillMetadata');

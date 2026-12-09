@@ -281,15 +281,36 @@ ThemeData _buildTheme({
     ),
     chipTheme: ChipThemeData(
       backgroundColor: surface,
-      selectedColor: ink,
-      labelStyle: textTheme.labelMedium?.copyWith(color: ink),
-      secondaryLabelStyle: textTheme.labelMedium?.copyWith(color: canvas),
-      side: BorderSide(color: border, width: 1),
+      selectedColor: primary.withValues(alpha: 0.18),
+      checkmarkColor: primary,
+      labelStyle: textTheme.labelMedium!.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? primary : ink,
+        ),
+        fontWeight: FontWeight.w600,
+      ),
+      secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+        color: primary,
+        fontWeight: FontWeight.w700,
+      ),
+      side: WidgetStateBorderSide.resolveWith((states) {
+        return BorderSide(
+          color: states.contains(WidgetState.selected) ? primary : border,
+          width: 1,
+        );
+      }),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(MemoirTokens.controlRadius),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       showCheckmark: false,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+      },
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: const WidgetStatePropertyAll(0),

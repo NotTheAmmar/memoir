@@ -144,14 +144,27 @@ class FlutterAutofillService : AutofillService() {
         val fillResponseBuilder: FillResponse.Builder = FillResponse.Builder()
             .setClientState(clientState)
 
+        val activityName =
+            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).run {
+                metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
+            } ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
+        logger.debug { "got activity $activityName" }
+
         val hasSignInEmailField = parser.hasSignInEmailOrUsernameField()
         var saveInfoWasSet = false;
         if (offerToSave) {
             val guessedIds = SaveHelper.guessAutofillIdsForSave(parser)
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
+                activityName,
+                parser.packageNames,
+                parser.webDomains,
+                applicationContext,
+            )
             val saveInfo = createSaveInfo(
                 clientState,
                 guessedIds,
                 allowDelayedUserOnly = hasSignInEmailField,
+                neverIntentSender = neverIntentSender,
             )
             saveInfo?.let {
                 fillResponseBuilder.setSaveInfo(it)
@@ -175,13 +188,6 @@ class FlutterAutofillService : AutofillService() {
             }
             logger.info { "Debug: No password fields but sign-in email field detected. Proceeding with autofill for multi-step login." }
         }
-
-        logger.trace { "Trying to fetch package info." }
-        val activityName =
-            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).run {
-                metaData.getString("com.keevault.flutter_autofill_service.ACTIVITY_NAME")
-            } ?: "com.keevault.flutter_autofill_service_example.AutofillActivity"
-        logger.debug { "got activity $activityName" }
 
         val startAuthIntent = IntentHelpers.getStartIntent(
             activityName,

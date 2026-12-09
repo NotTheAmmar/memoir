@@ -1,5 +1,6 @@
 package com.keevault.flutter_autofill_service
 
+import android.content.IntentSender
 import android.os.Bundle
 import android.service.autofill.SaveInfo
 import android.view.autofill.AutofillId
@@ -20,6 +21,7 @@ object SaveHelper {
         guessed: SaveFieldIds,
         matched: SaveFieldIds = SaveFieldIds(),
         allowDelayedUserOnly: Boolean = false,
+        neverIntentSender: IntentSender? = null,
     ): SaveInfo? {
         if (guessed.passwordId == null &&
             matched.passwordId == null &&
@@ -91,6 +93,9 @@ object SaveHelper {
 
         if (optionalIds.isNotEmpty()) {
             builder.setOptionalIds(optionalIds)
+        }
+        if (neverIntentSender != null) {
+            builder.setNegativeAction(SaveInfo.NEGATIVE_BUTTON_STYLE_NEVER, neverIntentSender)
         }
 
         return builder.build()

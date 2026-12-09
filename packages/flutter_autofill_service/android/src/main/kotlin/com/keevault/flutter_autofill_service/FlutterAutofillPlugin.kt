@@ -139,6 +139,12 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 )
                 result.success(mode == "/autofill_select")
             }
+            "fillRequestedNever" -> {
+                val mode = lastIntent?.getStringExtra(
+                    "autofill_mode"
+                )
+                result.success(mode == "/autofill_never")
+            }
             // Single dataset - must be sent only in response to an authenticated dataset request ("Use a different entry")
             "resultWithDataset" -> {
                 resultWithDataset(call, result)
@@ -491,6 +497,13 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 fillResponseBuilder.addDataset(dataset)
             }
 
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
+                activityName,
+                structure.packageNames,
+                structure.webDomains,
+                context,
+            )
+
             val saveInfo = createSaveInfo(
                 clientState,
                 guessedIds,
@@ -501,6 +514,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     passwordId = autoFillIdPasswordMatched,
                 ),
                 allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
+                neverIntentSender = neverIntentSender,
             )
 
             if (dataset == null && totalToReturn <= 0 && saveInfo == null) {
@@ -646,6 +660,13 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 fillResponseBuilder.addDataset(dataset)
             }
 
+            val neverIntentSender = IntentHelpers.getNeverIntentSender(
+                activityName,
+                structure.packageNames,
+                structure.webDomains,
+                context,
+            )
+
             val saveInfo = createSaveInfo(
                 clientState,
                 guessedIds,
@@ -656,6 +677,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     passwordId = autoFillIdPasswordMatched,
                 ),
                 allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
+                neverIntentSender = neverIntentSender,
             )
 
             if (dataset == null && totalToReturn <= 0 && saveInfo == null) {

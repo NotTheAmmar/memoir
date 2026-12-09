@@ -33,7 +33,7 @@ abstract final class LocalAuthenticator {
       return await _authentication.authenticate(
         localizedReason: "Unlock",
         biometricOnly: UserPreferences.fingerprintOnly,
-        persistAcrossBackgrounding: true,
+        persistAcrossBackgrounding: false,
       );
     } on Exception {
       return false;
