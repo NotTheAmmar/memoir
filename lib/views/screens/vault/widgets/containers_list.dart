@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:memoir/app/theme.dart';
@@ -108,95 +107,145 @@ class ContainerList extends StatelessWidget {
         final my.Container container = containers[index];
         final String? subtitle = _subtitleText(container);
 
-        return Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(MemoirTokens.cardRadius),
+        return StaggeredReveal(
+          index: index,
+          child: _VaultEntryCard(
+            container: container,
+            subtitle: subtitle,
+            categoryBadge:
+                container.categories.isNotEmpty
+                    ? _formatCategoryBadge(container.categories)
+                    : null,
+            compact: compact,
             onTap: () => _showContainer(context, container),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: compact ? 10 : 13,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: compact ? 36 : 42,
-                    height: compact ? 36 : 42,
-                    decoration: BoxDecoration(
-                      color: context.colorScheme.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(
-                        MemoirTokens.controlRadius,
-                      ),
-                      border: Border.all(
-                        color: context.colorScheme.outlineVariant,
-                        width: 1,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: FaviconWidget(
-                      faviconUrl: container.faviconUrl,
-                      size: compact ? 20 : 22,
-                    ),
-                  ),
-                  const Gap(14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                container.name,
-                                style: context.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (container.categories.isNotEmpty) ...[
-                              const Gap(8),
-                              Text(
-                                _formatCategoryBadge(container.categories),
-                                style: context.textTheme.labelSmall?.copyWith(
-                                  fontSize: 10,
-                                  color: context.colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (subtitle != null) ...[
-                          const Gap(3),
-                          Text(
-                            subtitle,
-                            style: context.textTheme.bodySmall?.copyWith(
-                              fontFamily: MemoirTokens.monoFont,
-                              color: context.colorScheme.onSurfaceVariant,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Gap(10),
-                  RetroSquareIconButton(
-                    size: compact ? 36 : 40,
-                    tooltip: 'Copy Password',
-                    backgroundColor: context.colorScheme.surfaceContainerLowest,
-                    onPressed:
-                        () => _copyPassToClipboard(context, container.password),
-                    icon: const FaIcon(FontAwesomeIcons.solidCopy, size: 15),
-                  ),
-                ],
-              ),
-            ),
+            onCopy: () => _copyPassToClipboard(context, container.password),
           ),
         );
       },
+    );
+  }
+}
+
+class _VaultEntryCard extends StatefulWidget {
+  final my.Container container;
+  final String? subtitle;
+  final String? categoryBadge;
+  final bool compact;
+  final VoidCallback onTap;
+  final VoidCallback onCopy;
+
+  const _VaultEntryCard({
+    required this.container,
+    required this.subtitle,
+    required this.categoryBadge,
+    required this.compact,
+    required this.onTap,
+    required this.onCopy,
+  });
+
+  @override
+  State<_VaultEntryCard> createState() => _VaultEntryCardState();
+}
+
+class _VaultEntryCardState extends State<_VaultEntryCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool compact = widget.compact;
+    final my.Container container = widget.container;
+
+    return AnimatedScale(
+      scale: _pressed ? 0.982 : 1.0,
+      duration: const Duration(milliseconds: 95),
+      curve: Curves.easeOutCubic,
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(MemoirTokens.cardRadius),
+          onHighlightChanged: (active) => setState(() => _pressed = active),
+          onTap: widget.onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: compact ? 10 : 13,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: compact ? 36 : 42,
+                  height: compact ? 36 : 42,
+                  decoration: BoxDecoration(
+                    color: context.colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(
+                      MemoirTokens.controlRadius,
+                    ),
+                    border: Border.all(
+                      color: context.colorScheme.outlineVariant,
+                      width: 1,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: FaviconWidget(
+                    faviconUrl: container.faviconUrl,
+                    size: compact ? 20 : 22,
+                  ),
+                ),
+                const Gap(14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              container.name,
+                              style: context.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (widget.categoryBadge != null) ...[
+                            const Gap(8),
+                            Text(
+                              widget.categoryBadge!,
+                              style: context.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                color: context.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (widget.subtitle != null) ...[
+                        const Gap(3),
+                        Text(
+                          widget.subtitle!,
+                          style: context.textTheme.bodySmall?.copyWith(
+                            fontFamily: MemoirTokens.monoFont,
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const Gap(10),
+                RetroCopyButton(
+                  size: compact ? 36 : 40,
+                  tooltip: 'Copy Password',
+                  backgroundColor: context.colorScheme.surfaceContainerLowest,
+                  onCopy: widget.onCopy,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

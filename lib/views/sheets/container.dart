@@ -241,11 +241,14 @@ class _ContainerSheetState extends State<ContainerSheet> {
                           style: context.textTheme.labelSmall,
                         ),
                         const Spacer(),
-                        FaIcon(
-                          _linkedSitesExpanded
-                              ? FontAwesomeIcons.chevronUp
-                              : FontAwesomeIcons.chevronDown,
-                          size: 13,
+                        AnimatedRotation(
+                          turns: _linkedSitesExpanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: const FaIcon(
+                            FontAwesomeIcons.chevronDown,
+                            size: 13,
+                          ),
                         ),
                       ],
                     ),
@@ -331,11 +334,14 @@ class _ContainerSheetState extends State<ContainerSheet> {
                         const Gap(10),
                         Text("NOTES", style: context.textTheme.labelSmall),
                         const Spacer(),
-                        FaIcon(
-                          _notesExpanded
-                              ? FontAwesomeIcons.chevronUp
-                              : FontAwesomeIcons.chevronDown,
-                          size: 13,
+                        AnimatedRotation(
+                          turns: _notesExpanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: const FaIcon(
+                            FontAwesomeIcons.chevronDown,
+                            size: 13,
+                          ),
                         ),
                       ],
                     ),
@@ -437,13 +443,17 @@ class _CredentialRow extends StatelessWidget {
               children: [
                 Text(label, style: context.textTheme.labelSmall),
                 const Gap(2),
-                Text(
-                  isVisible ? value : '•' * (value.length.clamp(8, 20)),
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    fontFamily: MemoirTokens.monoFont,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  child: Text(
+                    isVisible ? value : '•' * (value.length.clamp(8, 20)),
+                    key: ValueKey<bool>(isVisible),
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      fontFamily: MemoirTokens.monoFont,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -453,20 +463,26 @@ class _CredentialRow extends StatelessWidget {
             tooltip: isVisible ? "Hide $label" : "Show $label",
             backgroundColor: context.colorScheme.surfaceContainerLowest,
             onPressed: onToggleVisibility,
-            icon: FaIcon(
-              isVisible
-                  ? FontAwesomeIcons.solidEye
-                  : FontAwesomeIcons.solidEyeSlash,
-              size: 14,
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              transitionBuilder:
+                  (child, anim) => ScaleTransition(scale: anim, child: child),
+              child: FaIcon(
+                isVisible
+                    ? FontAwesomeIcons.solidEye
+                    : FontAwesomeIcons.solidEyeSlash,
+                key: ValueKey<bool>(isVisible),
+                size: 14,
+              ),
             ),
           ),
           const Gap(8),
-          RetroSquareIconButton(
+          RetroCopyButton(
             size: 36,
+            iconSize: 14,
             tooltip: "Copy $label",
             backgroundColor: context.colorScheme.surfaceContainerLowest,
-            onPressed: onCopy,
-            icon: const FaIcon(FontAwesomeIcons.solidCopy, size: 14),
+            onCopy: onCopy,
           ),
         ],
       ),

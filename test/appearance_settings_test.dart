@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:memoir/app/theme.dart';
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/screens/settings/appearance.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -91,6 +92,39 @@ void main() {
       expect(UserPreferences.compactVault, isTrue);
 
       expect(notifications, 5);
+    },
+  );
+
+  testWidgets(
+    'RetroBackdrop animates all textured effects smoothly and RetroCopyButton cancels timer on dispose',
+    (tester) async {
+      UserPreferences.animateBackground = true;
+
+      for (final MemoirBackgroundEffect effect in [
+        MemoirBackgroundEffect.dots,
+        MemoirBackgroundEffect.grid,
+        MemoirBackgroundEffect.scanlines,
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: RetroBackdrop(
+                effectOverride: effect,
+                child: Center(child: RetroCopyButton(onCopy: () {})),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 1200));
+        expect(tester.takeException(), isNull);
+      }
+
+      // Tap copy and immediately dispose without leaking a pending Timer.
+      await tester.tap(find.byType(RetroCopyButton));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

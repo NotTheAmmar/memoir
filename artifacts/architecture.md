@@ -15,7 +15,7 @@ Memoir is structured into four layers under `lib/`:
   - `Encryptor` (Argon2id key derivation with random 16-byte salt & verifier hash, authenticated `v2:` AES-256-GCM per-field encryption with CBC read fallback, passphrase v2 `.bin` backup crypto, and transitional legacy RSA v1 backup support).
   - `PasswordGenerator` (configurable random password generation & strength scoring).
   - `AutofillHandler` (bridges `flutter_autofill_service` with `SQLite` and `UserPreferences`, enforcing blocklists and site normalization).
-- `lib/app/` & `lib/views/` — UI shells (`App`, `AutofillCoordinatorApp`, `theme.dart` tokens/presets), retro-minimal screens, full-screen create/edit pages, modal bottom sheets, and shared chrome widgets (`RetroBackdrop`, `MemoirLogoMark`, `RetroSquareIconButton`, `RetroSectionHeader`).
+- `lib/app/` & `lib/views/` — UI shells (`App`, `AutofillCoordinatorApp`, `theme.dart` tokens/presets), retro-minimal screens, full-screen create/edit pages, modal bottom sheets, and shared chrome/motion widgets (`RetroBackdrop`, `MemoirLogoMark`, `RetroSquareIconButton`, `RetroCopyButton`, `StaggeredReveal`, `RetroSectionHeader`).
 
 ## Dual Entrypoints (Normal App vs. Android Autofill)
 

@@ -111,7 +111,11 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const MemoirLogoMark(size: 112, withHero: true),
+                  const MemoirLogoMark(
+                    size: 112,
+                    withHero: true,
+                    animateDial: true,
+                  ),
                   const Gap(24),
                   Text(
                     "MEMOIR",

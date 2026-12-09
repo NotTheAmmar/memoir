@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,8 +18,14 @@ class AuthenticationPage extends StatefulWidget {
   State<AuthenticationPage> createState() => _AuthenticationPageState();
 }
 
-class _AuthenticationPageState extends State<AuthenticationPage> {
+class _AuthenticationPageState extends State<AuthenticationPage>
+    with SingleTickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode();
+  late final AnimationController _shakeCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  Timer? _focusTimer;
 
   String _masterPassword = "";
   String _error = "";
@@ -27,7 +36,7 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 350), () {
+    _focusTimer = Timer(const Duration(milliseconds: 350), () {
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
         _focusNode.requestFocus();
       }
@@ -36,6 +45,8 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
+    _shakeCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
   }
@@ -68,6 +79,7 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
         _hasError = true;
         _error = "Invalid Master Password";
       });
+      _shakeCtrl.forward(from: 0);
     }
   }
 
@@ -84,7 +96,12 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const MemoirLogoMark(size: 88, withHero: true),
+                    MemoirLogoMark(
+                      size: 88,
+                      withHero: true,
+                      dialTurns: _masterPassword.length * 0.045,
+                      errorState: _hasError,
+                    ),
                     const Gap(18),
                     Text(
                       "MEMOIR",
@@ -93,54 +110,68 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                       ),
                     ),
                     const Gap(28),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "MASTER PASSWORD",
-                              style: context.textTheme.labelSmall,
-                            ),
-                            const Gap(8),
-                            TextField(
-                              autofillHints: null,
-                              focusNode: _focusNode,
-                              style: const TextStyle(
-                                fontFamily: MemoirTokens.monoFont,
+                    AnimatedBuilder(
+                      animation: _shakeCtrl,
+                      builder: (_, child) {
+                        final double t = _shakeCtrl.value;
+                        final double dx =
+                            t == 0 || t == 1
+                                ? 0.0
+                                : math.sin(t * math.pi * 6) * (1 - t) * 10;
+                        return Transform.translate(
+                          offset: Offset(dx, 0),
+                          child: child,
+                        );
+                      },
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "MASTER PASSWORD",
+                                style: context.textTheme.labelSmall,
                               ),
-                              decoration: InputDecoration(
-                                hintText: "Enter master password",
-                                prefixIcon: const Padding(
-                                  padding: EdgeInsets.all(13),
-                                  child: FaIcon(
-                                    FontAwesomeIcons.lock,
-                                    size: 15,
-                                  ),
+                              const Gap(8),
+                              TextField(
+                                autofillHints: null,
+                                focusNode: _focusNode,
+                                style: const TextStyle(
+                                  fontFamily: MemoirTokens.monoFont,
                                 ),
-                                errorText: _hasError ? _error : null,
-                                suffixIcon: IconButton(
-                                  tooltip:
+                                decoration: InputDecoration(
+                                  hintText: "Enter master password",
+                                  prefixIcon: const Padding(
+                                    padding: EdgeInsets.all(13),
+                                    child: FaIcon(
+                                      FontAwesomeIcons.lock,
+                                      size: 15,
+                                    ),
+                                  ),
+                                  errorText: _hasError ? _error : null,
+                                  suffixIcon: IconButton(
+                                    tooltip:
+                                        _visibility
+                                            ? "Hide Password"
+                                            : "Show Password",
+                                    onPressed: _changePasswordVisibility,
+                                    icon: FaIcon(
                                       _visibility
-                                          ? "Hide Password"
-                                          : "Show Password",
-                                  onPressed: _changePasswordVisibility,
-                                  icon: FaIcon(
-                                    _visibility
-                                        ? FontAwesomeIcons.solidEye
-                                        : FontAwesomeIcons.solidEyeSlash,
-                                    size: 16,
+                                          ? FontAwesomeIcons.solidEye
+                                          : FontAwesomeIcons.solidEyeSlash,
+                                      size: 16,
+                                    ),
                                   ),
                                 ),
+                                maxLines: 1,
+                                obscureText: !_visibility,
+                                obscuringCharacter: '•',
+                                onChanged: _onMasterPasswordChanged,
+                                onSubmitted: (_) => _openVault(),
                               ),
-                              maxLines: 1,
-                              obscureText: !_visibility,
-                              obscuringCharacter: '•',
-                              onChanged: _onMasterPasswordChanged,
-                              onSubmitted: (_) => _openVault(),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

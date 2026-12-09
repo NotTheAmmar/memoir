@@ -135,43 +135,49 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     return InkWell(
       onTap: () => _updateAccent(accent),
       borderRadius: BorderRadius.circular(MemoirTokens.controlRadius),
-      child: AnimatedContainer(
+      child: AnimatedScale(
+        scale: selected ? 1.03 : 1.0,
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color:
-              selected
-                  ? swatchColor.withValues(alpha: 0.12)
-                  : context.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(MemoirTokens.controlRadius),
-          border: Border.all(
-            color: selected ? swatchColor : context.colorScheme.outlineVariant,
-            width: selected ? 1.5 : 1,
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color:
+                selected
+                    ? swatchColor.withValues(alpha: 0.12)
+                    : context.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(MemoirTokens.controlRadius),
+            border: Border.all(
+              color:
+                  selected ? swatchColor : context.colorScheme.outlineVariant,
+              width: selected ? 1.5 : 1,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: swatchColor,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: context.colorScheme.onSurface.withValues(alpha: 0.2),
-                  width: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: swatchColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: context.colorScheme.onSurface.withValues(alpha: 0.2),
+                    width: 1,
+                  ),
                 ),
               ),
-            ),
-            const Gap(8),
-            Text(
-              accent.label,
-              style: context.textTheme.bodySmall?.copyWith(
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              const Gap(8),
+              Text(
+                accent.label,
+                style: context.textTheme.bodySmall?.copyWith(
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -261,7 +267,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
                   SwitchListTile(
                     title: const Text("Animate Background"),
                     subtitle: const Text(
-                      "Subtle ambient motion across textured backdrops",
+                      "Live ambient pulses, grid signals, and CRT sweeps",
                     ),
                     value: UserPreferences.animateBackground,
                     onChanged:
