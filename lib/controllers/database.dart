@@ -58,8 +58,7 @@ abstract final class SQLite {
 
   /// Creates the necessary Tables in the Database (v5 schema — new installs)
   static Future<void> _onCreate(Database database, int _) async {
-    await database.execute(
-      """
+    await database.execute("""
       CREATE TABLE $_tableName(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
@@ -73,8 +72,7 @@ abstract final class SQLite {
         linked_sites TEXT NOT NULL DEFAULT '[]',
         category TEXT NOT NULL DEFAULT ''
       )
-      """,
-    );
+      """);
   }
 
   /// Migrates the database across versions
@@ -89,28 +87,36 @@ abstract final class SQLite {
     int newVersion,
   ) async {
     if (oldVersion < 2) {
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN username TEXT NOT NULL DEFAULT ''");
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN url TEXT NOT NULL DEFAULT ''");
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN favicon_url TEXT NOT NULL DEFAULT ''");
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN username TEXT NOT NULL DEFAULT ''",
+      );
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN url TEXT NOT NULL DEFAULT ''",
+      );
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
+      );
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN favicon_url TEXT NOT NULL DEFAULT ''",
+      );
     }
     if (oldVersion < 3) {
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN linked_sites TEXT NOT NULL DEFAULT '[]'");
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN linked_sites TEXT NOT NULL DEFAULT '[]'",
+      );
     }
     if (oldVersion < 4) {
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN email TEXT NOT NULL DEFAULT ''");
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN email TEXT NOT NULL DEFAULT ''",
+      );
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
+      );
     }
     if (oldVersion < 5) {
-      await database
-          .execute("ALTER TABLE $_tableName ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+      await database.execute(
+        "ALTER TABLE $_tableName ADD COLUMN category TEXT NOT NULL DEFAULT ''",
+      );
     }
   }
 
@@ -182,7 +188,8 @@ abstract final class SQLite {
       final String trimmed = raw.trim();
       if (trimmed.isEmpty) continue;
       final String normalized = normalizeHost(trimmed);
-      final String key = normalized.isNotEmpty ? normalized : trimmed.toLowerCase();
+      final String key =
+          normalized.isNotEmpty ? normalized : trimmed.toLowerCase();
       if (seen.add(key)) {
         result.add(trimmed);
       }
@@ -207,11 +214,12 @@ abstract final class SQLite {
           encEmail.isNotEmpty ? await Encryptor.decryptPassword(encEmail) : '',
       phone:
           encPhone.isNotEmpty ? await Encryptor.decryptPassword(encPhone) : '',
-      password: await Encryptor.decryptPassword(container['password'] as String),
+      password: await Encryptor.decryptPassword(
+        container['password'] as String,
+      ),
       url: (container['url'] as String?) ?? '',
-      notes: encNotes.isNotEmpty
-          ? await Encryptor.decryptPassword(encNotes)
-          : '',
+      notes:
+          encNotes.isNotEmpty ? await Encryptor.decryptPassword(encNotes) : '',
       faviconUrl: (container['favicon_url'] as String?) ?? '',
       linkedSites: _parseLinkedSites(container['linked_sites']),
       category: (container['category'] as String?) ?? '',
@@ -252,10 +260,7 @@ abstract final class SQLite {
         raw,
         keyBase64: fromKey,
       );
-      updated[col] = await Encryptor.encryptPassword(
-        plain,
-        keyBase64: toKey,
-      );
+      updated[col] = await Encryptor.encryptPassword(plain, keyBase64: toKey);
     }
     return updated;
   }
@@ -499,7 +504,7 @@ abstract final class SQLite {
   /// so autofill can prioritize direct site matches first.
   /// Only matching rows are decrypted.
   static Future<({List<Container> direct, List<Container> linked})>
-      findMatchingContainers(List<String> queries) async {
+  findMatchingContainers(List<String> queries) async {
     if (!_initialized || queries.isEmpty) {
       return (direct: <Container>[], linked: <Container>[]);
     }
@@ -518,7 +523,9 @@ abstract final class SQLite {
 
       if (queries.any((q) => domainMatches(url, q))) {
         directIds.add(id);
-      } else if (linkedSites.any((site) => queries.any((q) => domainMatches(site, q)))) {
+      } else if (linkedSites.any(
+        (site) => queries.any((q) => domainMatches(site, q)),
+      )) {
         linkedIds.add(id);
       }
     }
@@ -600,13 +607,7 @@ abstract final class SQLite {
 
     final int changes = await _database.rawUpdate(
       "UPDATE $_tableName SET password = ?, username = ?, email = ?, phone = ? WHERE name = ?",
-      [
-        encPassword,
-        encUsername,
-        encEmail,
-        encPhone,
-        name,
-      ],
+      [encPassword, encUsername, encEmail, encPhone, name],
     );
 
     if (changes == 0) {
@@ -638,20 +639,25 @@ abstract final class SQLite {
   ///
   /// Encrypts [password], [username], [email], [phone], and [notes]
   static Future<void> updateContainer(Container container) async {
-    final String encUsername = container.username.isNotEmpty
-        ? await Encryptor.encryptPassword(container.username)
-        : '';
-    final String encEmail = container.email.isNotEmpty
-        ? await Encryptor.encryptPassword(container.email)
-        : '';
-    final String encPhone = container.phone.isNotEmpty
-        ? await Encryptor.encryptPassword(container.phone)
-        : '';
-    final String encPassword =
-        await Encryptor.encryptPassword(container.password);
-    final String encNotes = container.notes.isNotEmpty
-        ? await Encryptor.encryptPassword(container.notes)
-        : '';
+    final String encUsername =
+        container.username.isNotEmpty
+            ? await Encryptor.encryptPassword(container.username)
+            : '';
+    final String encEmail =
+        container.email.isNotEmpty
+            ? await Encryptor.encryptPassword(container.email)
+            : '';
+    final String encPhone =
+        container.phone.isNotEmpty
+            ? await Encryptor.encryptPassword(container.phone)
+            : '';
+    final String encPassword = await Encryptor.encryptPassword(
+      container.password,
+    );
+    final String encNotes =
+        container.notes.isNotEmpty
+            ? await Encryptor.encryptPassword(container.notes)
+            : '';
 
     final int changes = await _database.rawUpdate(
       "UPDATE $_tableName SET name = ?, username = ?, email = ?, phone = ?, password = ?, url = ?, notes = ?, favicon_url = ?, linked_sites = ?, category = ? WHERE id = ?",

@@ -1,6 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 /// To Scan Public Key from QR Code
@@ -72,32 +75,50 @@ class _QRScannerPageState extends State<QRScannerPage> {
             formatsAllowed: const [BarcodeFormat.qrcode],
             overlay: QrScannerOverlayShape(
               borderColor: context.colorScheme.primary,
-              borderLength: 40,
-              borderRadius: 20,
-              borderWidth: 5,
-              cutOutSize: 300,
-              overlayColor:
-                  context.colorScheme.surface.withValues(alpha: 0.75),
+              borderLength: 36,
+              borderRadius: MemoirTokens.cardRadius,
+              borderWidth: 4,
+              cutOutSize: 280,
+              overlayColor: context.colorScheme.surface.withValues(alpha: 0.78),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: 150),
+            padding: const EdgeInsets.only(bottom: 96),
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: OverflowBar(
-                alignment: MainAxisAlignment.spaceAround,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
+                  RetroSquareIconButton(
                     tooltip: "Cancel",
+                    size: 48,
                     onPressed: context.navigator.pop,
-                    icon: const FaIcon(FontAwesomeIcons.xmark),
+                    icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
                   ),
+                  const Gap(24),
                   GestureDetector(
                     onTapDown: (_) => _turnOnFlash(),
                     onTapUp: (_) => _turnOffFlash(),
-                    child: FaIcon(
-                      FontAwesomeIcons.boltLightning,
-                      color: _flashOn ? Colors.blue : null,
+                    onTapCancel: _turnOffFlash,
+                    child: RetroSquareIconButton(
+                      tooltip: "Hold for Flash",
+                      size: 48,
+                      borderColor:
+                          _flashOn ? context.colorScheme.primary : null,
+                      backgroundColor:
+                          _flashOn
+                              ? context.colorScheme.primary.withValues(
+                                alpha: 0.16,
+                              )
+                              : null,
+                      icon: FaIcon(
+                        FontAwesomeIcons.boltLightning,
+                        size: 18,
+                        color:
+                            _flashOn
+                                ? context.colorScheme.primary
+                                : context.colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ],

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:installed_apps/app_info.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/services/installed_apps_cache.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Bottom sheet that displays a searchable, cached list of installed Android apps.
 ///
@@ -134,8 +136,7 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
       cacheWidth: 96,
       cacheHeight: 96,
       gaplessPlayback: true,
-      errorBuilder: (_, _, _) =>
-          const FaIcon(FontAwesomeIcons.cube, size: 24),
+      errorBuilder: (_, _, _) => const FaIcon(FontAwesomeIcons.cube, size: 24),
     );
   }
 
@@ -149,31 +150,36 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
     final double sheetHeight = math.min(usableHeight, mq.size.height * 0.72);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(10, 10, 10, mq.viewInsets.bottom + 10),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, mq.viewInsets.bottom + 16),
       child: SizedBox(
         height: sheetHeight,
         child: Column(
           children: [
             // ── Header ───────────────────────────────────────────
-            Stack(
-              alignment: Alignment.center,
+            Row(
               children: [
-                Text("Choose App", style: context.textTheme.titleSmall),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton(
-                    tooltip: "Refresh apps",
-                    onPressed:
-                        _loading ? null : () => _loadApps(forceRefresh: true),
-                    icon: const FaIcon(FontAwesomeIcons.arrowsRotate, size: 16),
+                const SizedBox(width: 40),
+                Expanded(
+                  child: Text(
+                    "Choose App",
+                    textAlign: TextAlign.center,
+                    style: context.textTheme.titleSmall,
                   ),
+                ),
+                RetroSquareIconButton(
+                  tooltip: "Refresh apps",
+                  onPressed:
+                      _loading ? null : () => _loadApps(forceRefresh: true),
+                  icon: const FaIcon(FontAwesomeIcons.arrowsRotate, size: 15),
                 ),
               ],
             ),
-            const Gap(4),
+            const Gap(6),
             Text(
               "Select an app to use its package name for autofill matching",
-              style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
             const Gap(12),
@@ -183,7 +189,7 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
               controller: _searchCtrl,
               focusNode: _searchFocus,
               hintText: "Search apps...",
-              leading: const FaIcon(FontAwesomeIcons.magnifyingGlass),
+              leading: const FaIcon(FontAwesomeIcons.magnifyingGlass, size: 16),
               onTapOutside: (_) => _searchFocus.unfocus(),
               trailing: [
                 if (_searchCtrl.text.isNotEmpty)
@@ -193,7 +199,7 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
                       _searchCtrl.clear();
                       _searchFocus.requestFocus();
                     },
-                    icon: const FaIcon(FontAwesomeIcons.xmark),
+                    icon: const FaIcon(FontAwesomeIcons.xmark, size: 16),
                   ),
               ],
             ),
@@ -201,20 +207,25 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
 
             // ── App List (lazily built to avoid OOM on many apps) ─
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _filteredApps.isEmpty
+              child:
+                  _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _filteredApps.isEmpty
                       ? Center(
-                          child: Text(
-                            "No apps found",
-                            style: context.textTheme.bodyMedium,
+                        child: Text(
+                          "No apps found",
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
                           ),
-                        )
-                      : ListView.separated(
+                        ),
+                      )
+                      : Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView.separated(
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: _filteredApps.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          separatorBuilder: (_, _) => const Divider(),
                           itemBuilder: (_, index) {
                             final AppInfo app = _filteredApps[index];
                             return ListTile(
@@ -228,15 +239,17 @@ class _AppPickerSheetState extends State<AppPickerSheet> {
                                 app.packageName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: context.textTheme.bodySmall?.copyWith(
-                                  color: Colors.grey,
-                                  fontSize: 11,
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  fontFamily: MemoirTokens.monoFont,
+                                  color: context.colorScheme.onSurfaceVariant,
+                                  letterSpacing: 0.2,
                                 ),
                               ),
                               onTap: () => _selectApp(app),
                             );
                           },
                         ),
+                      ),
             ),
           ],
         ),

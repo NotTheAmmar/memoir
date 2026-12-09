@@ -12,8 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const MethodChannel autofillChannel =
-      MethodChannel('com.keevault/flutter_autofill_service');
+  const MethodChannel autofillChannel = MethodChannel(
+    'com.keevault/flutter_autofill_service',
+  );
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -35,62 +36,61 @@ void main() {
   });
 
   group('Autofill blocklist preferences', () {
-    test('normalizes URLs/packages, matches subdomains, and unblocks cleanly', () {
-      expect(
-        UserPreferences.blockAutofillTarget('https://www.Duolingo.com/learn'),
-        isTrue,
-      );
-      expect(
-        UserPreferences.blockAutofillTarget('duolingo.com'),
-        isFalse,
-      );
-      expect(
-        UserPreferences.blockAutofillTarget('com.duolingo'),
-        isTrue,
-      );
+    test(
+      'normalizes URLs/packages, matches subdomains, and unblocks cleanly',
+      () {
+        expect(
+          UserPreferences.blockAutofillTarget('https://www.Duolingo.com/learn'),
+          isTrue,
+        );
+        expect(UserPreferences.blockAutofillTarget('duolingo.com'), isFalse);
+        expect(UserPreferences.blockAutofillTarget('com.duolingo'), isTrue);
 
-      expect(
-        UserPreferences.isAutofillTargetBlocked('https://app.duolingo.com'),
-        isTrue,
-      );
-      expect(
-        UserPreferences.isAutofillTargetBlocked('com.duolingo'),
-        isTrue,
-      );
-      expect(
-        UserPreferences.isAutofillTargetBlocked('notduolingo.com'),
-        isFalse,
-      );
+        expect(
+          UserPreferences.isAutofillTargetBlocked('https://app.duolingo.com'),
+          isTrue,
+        );
+        expect(UserPreferences.isAutofillTargetBlocked('com.duolingo'), isTrue);
+        expect(
+          UserPreferences.isAutofillTargetBlocked('notduolingo.com'),
+          isFalse,
+        );
 
-      expect(UserPreferences.unblockAutofillTarget('duolingo.com'), isTrue);
-      expect(
-        UserPreferences.isAutofillTargetBlocked('app.duolingo.com'),
-        isFalse,
-      );
-      expect(UserPreferences.isAutofillTargetBlocked('com.duolingo'), isTrue);
-    });
+        expect(UserPreferences.unblockAutofillTarget('duolingo.com'), isTrue);
+        expect(
+          UserPreferences.isAutofillTargetBlocked('app.duolingo.com'),
+          isFalse,
+        );
+        expect(UserPreferences.isAutofillTargetBlocked('com.duolingo'), isTrue);
+      },
+    );
 
-    test('AutofillPreferences serializes blockedTargets with safe fallback', () {
-      final AutofillPreferences prefs = AutofillPreferences(
-        enableDebug: false,
-        enableSaving: true,
-        blockedTargets: ['com.duolingo', 'example.com'],
-      );
-      final Map<String, dynamic> json = prefs.toJson();
-      expect(json['blockedTargets'], ['com.duolingo', 'example.com']);
+    test(
+      'AutofillPreferences serializes blockedTargets with safe fallback',
+      () {
+        final AutofillPreferences prefs = AutofillPreferences(
+          enableDebug: false,
+          enableSaving: true,
+          blockedTargets: ['com.duolingo', 'example.com'],
+        );
+        final Map<String, dynamic> json = prefs.toJson();
+        expect(json['blockedTargets'], ['com.duolingo', 'example.com']);
 
-      final AutofillPreferences decoded = AutofillPreferences.fromJson(json);
-      expect(decoded.blockedTargets, ['com.duolingo', 'example.com']);
+        final AutofillPreferences decoded = AutofillPreferences.fromJson(json);
+        expect(decoded.blockedTargets, ['com.duolingo', 'example.com']);
 
-      final AutofillPreferences legacyDecoded = AutofillPreferences.fromJson({
-        'enableDebug': false,
-      });
-      expect(legacyDecoded.blockedTargets, isEmpty);
-    });
+        final AutofillPreferences legacyDecoded = AutofillPreferences.fromJson({
+          'enableDebug': false,
+        });
+        expect(legacyDecoded.blockedTargets, isEmpty);
+      },
+    );
   });
 
   group('PickCredentialSheet password generation', () {
-    testWidgets('generates and returns a password-only PwDataset', (tester) async {
+    testWidgets('generates and returns a password-only PwDataset', (
+      tester,
+    ) async {
       UserPreferences.aesKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
       PwDataset? result;
 
@@ -99,18 +99,20 @@ void main() {
           theme: darkTheme,
           home: Scaffold(
             body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  result = await showModalBottomSheet<PwDataset>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => const PickCredentialSheet(
-                      currentSite: 'example.com',
-                    ),
-                  );
-                },
-                child: const Text('Open Picker'),
-              ),
+              builder:
+                  (context) => ElevatedButton(
+                    onPressed: () async {
+                      result = await showModalBottomSheet<PwDataset>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder:
+                            (_) => const PickCredentialSheet(
+                              currentSite: 'example.com',
+                            ),
+                      );
+                    },
+                    child: const Text('Open Picker'),
+                  ),
             ),
           ),
         ),
@@ -147,20 +149,22 @@ void main() {
           theme: darkTheme,
           home: Scaffold(
             body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  saveResult = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => const SaveCredentialSheet(
-                      initialUsername: 'ammar',
-                      initialPassword: 'secret',
-                      initialUrl: 'com.duolingo',
-                    ),
-                  );
-                },
-                child: const Text('Open Save'),
-              ),
+              builder:
+                  (context) => ElevatedButton(
+                    onPressed: () async {
+                      saveResult = await showModalBottomSheet<bool>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder:
+                            (_) => const SaveCredentialSheet(
+                              initialUsername: 'ammar',
+                              initialPassword: 'secret',
+                              initialUrl: 'com.duolingo',
+                            ),
+                      );
+                    },
+                    child: const Text('Open Save'),
+                  ),
             ),
           ),
         ),

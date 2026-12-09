@@ -186,9 +186,10 @@ abstract final class InstalledAppsCache {
       return _perPackageCache[key];
     }
 
-    return _inFlightPackage[key] ??= _resolveSingleApp(trimmed, key).whenComplete(
-      () => _inFlightPackage.remove(key),
-    );
+    return _inFlightPackage[key] ??= _resolveSingleApp(
+      trimmed,
+      key,
+    ).whenComplete(() => _inFlightPackage.remove(key));
   }
 
   static Future<AppInfo?> _resolveSingleApp(String raw, String key) async {
@@ -263,9 +264,7 @@ abstract final class InstalledAppsCache {
       excludeSystemApps: true,
       withIcon: withIcon,
     );
-    apps.sort(
-      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
+    apps.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     if (withIcon || _cachedApps == null || !_hasIcons) {
       _cachedApps = List<AppInfo>.unmodifiable(apps);
       if (withIcon) {

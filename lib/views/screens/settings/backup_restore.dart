@@ -3,20 +3,22 @@ import 'dart:io';
 
 import 'package:android_path_provider/android_path_provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:memoir/models/category.dart';
-import 'package:memoir/models/container.dart' as my;
+import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/encryptor.dart';
-import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/main.dart';
+import 'package:memoir/models/category.dart';
+import 'package:memoir/models/container.dart' as my;
+import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/screens/settings/widgets/expansion_list_tile.dart';
 import 'package:memoir/views/sheets/backup_passphrase.dart';
 import 'package:memoir/views/sheets/confirm_action.dart';
 import 'package:memoir/views/sheets/private_key.dart';
 import 'package:memoir/views/sheets/public_key_scanner.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Backup & Restore Settings
 class BackupRestoreSettings extends StatefulWidget {
@@ -65,25 +67,31 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
     try {
       final List<my.Container> containers = await SQLite.getContainers();
       final String jsonData = jsonEncode(containers);
-      final String encryptedData =
-          await Encryptor.encryptBackupWithPassphrase(jsonData, passphrase);
+      final String encryptedData = await Encryptor.encryptBackupWithPassphrase(
+        jsonData,
+        passphrase,
+      );
       await _writeBackupFile(encryptedData);
 
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text(
-          "Exported Containers to \"Internal Storage/Documents/Memoir\"",
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text(
+            "Exported Containers to \"Internal Storage/Documents/Memoir\"",
+          ),
         ),
-      ));
+      );
     } catch (_) {
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text("Failed to Export Backup"),
-      ));
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text("Failed to Export Backup"),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -102,20 +110,24 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
       await _writeBackupFile(encryptedData);
 
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text(
-          "Exported Containers to \"Internal Storage/Documents/Memoir\"",
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text(
+            "Exported Containers to \"Internal Storage/Documents/Memoir\"",
+          ),
         ),
-      ));
+      );
     } catch (exception) {
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text("Invalid Public Key"),
-      ));
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text("Invalid Public Key"),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -126,11 +138,13 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
     if (!mounted) return false;
 
     if (!granted) {
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 3),
-        showCloseIcon: true,
-        content: Text("Need Storage Permission"),
-      ));
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 3),
+          showCloseIcon: true,
+          content: Text("Need Storage Permission"),
+        ),
+      );
     }
     return granted;
   }
@@ -176,13 +190,14 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
         enableDrag: false,
         isDismissible: false,
         context: context,
-        builder: (_) => ConfirmActionSheet(
-          title: 'Override $container Password',
-          content:
-              "Doing so will replace the current Password with new Password",
-          declineText: "Keep Old",
-          acceptText: "Keep New",
-        ),
+        builder:
+            (_) => ConfirmActionSheet(
+              title: 'Override $container Password',
+              content:
+                  "Doing so will replace the current Password with new Password",
+              declineText: "Keep Old",
+              acceptText: "Keep New",
+            ),
       );
 
       return choiceResult ?? false;
@@ -220,20 +235,21 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
       } else {
         final List<String> linkedSites =
             (container['linked_sites'] as List<dynamic>?)
-                    ?.map((e) => e.toString())
-                    .toList() ??
-                const [];
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [];
         final bool hasCategoryKey =
             container is Map && container.containsKey('category');
-        final String category = hasCategoryKey
-            ? ContainerCategories.normalize(
-                (container['category'] as String?) ?? '',
-              )
-            : ContainerCategories.suggest(
-                name: (container['name'] as String?) ?? '',
-                url: (container['url'] as String?) ?? '',
-                linkedSites: linkedSites,
-              );
+        final String category =
+            hasCategoryKey
+                ? ContainerCategories.normalize(
+                  (container['category'] as String?) ?? '',
+                )
+                : ContainerCategories.suggest(
+                  name: (container['name'] as String?) ?? '',
+                  url: (container['url'] as String?) ?? '',
+                  linkedSites: linkedSites,
+                );
         if (category.isNotEmpty) {
           UserPreferences.addCustomCategory(category);
         }
@@ -256,9 +272,9 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
     _didImport = true;
 
     if (!mounted) return;
-    context.messenger.showSnackBar(const SnackBar(
-      content: Text("Imported Containers"),
-    ));
+    context.messenger.showSnackBar(
+      const SnackBar(content: Text("Imported Containers")),
+    );
   }
 
   /// Checks for storage permissions, picks a `.bin` file, detects v2 passphrase
@@ -323,11 +339,13 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
       }
     } catch (_) {
       if (!mounted) return;
-      context.messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 2),
-        showCloseIcon: true,
-        content: Text("Failed to Decrypt the Backup"),
-      ));
+      context.messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          showCloseIcon: true,
+          content: Text("Failed to Decrypt the Backup"),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -350,6 +368,9 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
 
   @override
   Widget build(BuildContext context) {
+    final Color iconColor = context.colorScheme.onSurfaceVariant;
+    final Color mutedColor = context.colorScheme.onSurfaceVariant;
+
     return Scaffold(
       appBar: AppBar(
         // Overriding the default back arrow with custom pop logic
@@ -359,95 +380,133 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
         ),
         title: const Text("Backup & Restore"),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(10),
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          ListTile(
-            enabled: !_busy,
-            onTap: _onBackupTapped,
-            leading: const FaIcon(FontAwesomeIcons.upload),
-            title: const Text("Backup Containers"),
-            subtitle: const Text(
-              "Encrypt with your Master Password or a custom passphrase",
+      body: RetroBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            if (_busy) ...[const LinearProgressIndicator(), const Gap(12)],
+            const RetroSectionHeader("Passphrase Backup"),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  ListTile(
+                    enabled: !_busy,
+                    onTap: _onBackupTapped,
+                    leading: FaIcon(
+                      FontAwesomeIcons.upload,
+                      size: 18,
+                      color: iconColor,
+                    ),
+                    title: const Text("Backup Containers"),
+                    subtitle: const Text(
+                      "Encrypt with your Master Password or a custom passphrase",
+                    ),
+                  ),
+                  const Divider(),
+                  ExpansionListTile(
+                    onTap: _busy ? null : _onRestoreTapped,
+                    leading: FaIcon(
+                      FontAwesomeIcons.download,
+                      size: 18,
+                      color: iconColor,
+                    ),
+                    title: "Restore Containers",
+                    subtitle:
+                        "Supports passphrase backups and legacy RSA .bin files",
+                    children: [
+                      const Divider(),
+                      const Gap(4),
+                      RadioGroup<(bool, bool)>(
+                        groupValue: _radioGroupValue,
+                        onChanged: _onRadioButtonSelected,
+                        child: Column(
+                          children: [
+                            RadioListTile<(bool, bool)>(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              controlAffinity: ListTileControlAffinity.trailing,
+                              enableFeedback: true,
+                              value: (false, false),
+                              title: Text(
+                                "Keep existing Passwords",
+                                style: context.textTheme.bodyLarge,
+                              ),
+                              subtitle: Text(
+                                "Keep already existing passwords for duplicate containers",
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ),
+                            RadioListTile<(bool, bool)>(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              controlAffinity: ListTileControlAffinity.trailing,
+                              enableFeedback: true,
+                              value: (false, true),
+                              title: Text(
+                                "Keep New Password",
+                                style: context.textTheme.bodyLarge,
+                              ),
+                              subtitle: Text(
+                                "Override the existing passwords with the new passwords for duplicate containers",
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ),
+                            RadioListTile<(bool, bool)>(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              controlAffinity: ListTileControlAffinity.trailing,
+                              enableFeedback: true,
+                              value: (true, false),
+                              title: Text(
+                                "Always Ask",
+                                style: context.textTheme.bodyLarge,
+                              ),
+                              subtitle: Text(
+                                "Always ask whether to keep the existing or new password for each duplicate container",
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          ExpansionListTile(
-            onTap: _busy ? null : _onRestoreTapped,
-            leading: const FaIcon(FontAwesomeIcons.download),
-            title: "Restore Containers",
-            subtitle:
-                "Supports passphrase backups and legacy RSA .bin files",
-            children: [
-              RadioGroup<(bool, bool)>(
-                groupValue: _radioGroupValue,
-                onChanged: _onRadioButtonSelected,
-                child: Column(
-                  children: [
-                    RadioListTile<(bool, bool)>(
-                      contentPadding: const EdgeInsets.all(10),
-                      controlAffinity: ListTileControlAffinity.trailing,
-                      enableFeedback: true,
-                      value: (false, false),
-                      title: Text(
-                        "Keep existing Passwords",
-                        style: context.textTheme.bodyLarge,
-                      ),
-                      subtitle: Text(
-                        "Keep already existing passwords for duplicate containers",
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                    RadioListTile<(bool, bool)>(
-                      contentPadding: const EdgeInsets.all(10),
-                      controlAffinity: ListTileControlAffinity.trailing,
-                      enableFeedback: true,
-                      value: (false, true),
-                      title: Text(
-                        "Keep New Password",
-                        style: context.textTheme.bodyLarge,
-                      ),
-                      subtitle: Text(
-                        "Override the existing passwords with the new passwords for duplicate containers",
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                    RadioListTile<(bool, bool)>(
-                      contentPadding: const EdgeInsets.all(10),
-                      controlAffinity: ListTileControlAffinity.trailing,
-                      enableFeedback: true,
-                      value: (true, false),
-                      title: Text(
-                        "Always Ask",
-                        style: context.textTheme.bodyLarge,
-                      ),
-                      subtitle: Text(
-                        "Always ask whether to keep the existing or new password for each duplicate container",
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                  ],
+            const Gap(20),
+            const RetroSectionHeader("Legacy Compatibility"),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                enabled: !_busy,
+                onTap: _onLegacyRsaBackupTapped,
+                leading: FaIcon(
+                  FontAwesomeIcons.qrcode,
+                  size: 18,
+                  color: iconColor,
+                ),
+                title: const Text("Legacy RSA Backup (Deprecated)"),
+                subtitle: const Text(
+                  "Encrypt with a recipient RSA public key (removed in v4.0)",
                 ),
               ),
-            ],
-          ),
-          const Divider(),
-          ListTile(
-            enabled: !_busy,
-            onTap: _onLegacyRsaBackupTapped,
-            leading: const FaIcon(FontAwesomeIcons.qrcode),
-            title: const Text("Legacy RSA Backup (Deprecated)"),
-            subtitle: const Text(
-              "Encrypt with a recipient RSA public key (removed in v4.0)",
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

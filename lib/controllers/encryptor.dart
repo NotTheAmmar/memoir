@@ -228,10 +228,9 @@ abstract final class Encryptor {
     final encrypt.Key aesKey = encrypt.Key.fromSecureRandom(32);
     final encrypt.IV iv = encrypt.IV.fromSecureRandom(16);
 
-    final encrypt.Encrypter encrypter = encrypt.Encrypter(encrypt.AES(
-      aesKey,
-      mode: encrypt.AESMode.cbc,
-    ));
+    final encrypt.Encrypter encrypter = encrypt.Encrypter(
+      encrypt.AES(aesKey, mode: encrypt.AESMode.cbc),
+    );
 
     final encrypt.Encrypted encrypted = encrypter.encrypt(data, iv: iv);
 
@@ -262,7 +261,9 @@ abstract final class Encryptor {
 
     final Map jsonData = json.decode(encryptedData);
 
-    Uint8List privateKeyBytes = base64Decode(privateKey ?? UserPreferences.privateKey);
+    Uint8List privateKeyBytes = base64Decode(
+      privateKey ?? UserPreferences.privateKey,
+    );
     final String aesKey64 = rsa.decrypt(
       jsonData["key"],
       _rsaHelper.parsePrivateKeyFromPem(utf8.decode(privateKeyBytes)),
@@ -271,10 +272,9 @@ abstract final class Encryptor {
     final encrypt.Key aesKey = encrypt.Key.fromBase64(aesKey64);
     final encrypt.IV iv = encrypt.IV.fromBase64(jsonData["iv"]);
 
-    final encrypt.Encrypter encrypter = encrypt.Encrypter(encrypt.AES(
-      aesKey,
-      mode: encrypt.AESMode.cbc,
-    ));
+    final encrypt.Encrypter encrypter = encrypt.Encrypter(
+      encrypt.AES(aesKey, mode: encrypt.AESMode.cbc),
+    );
 
     return encrypter.decrypt64(jsonData["data"], iv: iv);
   }
@@ -357,7 +357,8 @@ abstract final class Encryptor {
     final Uint8List nonce = base64Decode(decoded['nonce'] as String);
     final Uint8List cipherAndMac = base64Decode(decoded['data'] as String);
 
-    if (nonce.length != _gcmNonceLength || cipherAndMac.length < _gcmMacLength) {
+    if (nonce.length != _gcmNonceLength ||
+        cipherAndMac.length < _gcmMacLength) {
       throw const FormatException('Malformed backup payload');
     }
 

@@ -14,9 +14,9 @@ class Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final EdgeInsets viewInsets = context.mediaQuery.viewInsets;
     return Padding(
-      // viewInsets padding for Keyboard
-      padding: context.mediaQuery.viewInsets + const EdgeInsets.all(10),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, viewInsets.bottom + 20),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),

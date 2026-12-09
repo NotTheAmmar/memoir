@@ -41,7 +41,9 @@ abstract final class AutofillHandler {
             blockedTargets: UserPreferences.autofillBlockedTargets,
           ),
         )
-        .catchError((_) {/* ignore plugin logging errors */});
+        .catchError((_) {
+          /* ignore plugin logging errors */
+        });
   }
 
   /// Adds [target] (domain or Android package name) to the autofill blocklist
@@ -61,8 +63,9 @@ abstract final class AutofillHandler {
   static bool isMetadataBlocked(AutofillMetadata? metadata) {
     if (metadata == null) return false;
     return metadata.packageNames.any(UserPreferences.isAutofillTargetBlocked) ||
-        metadata.webDomains
-            .any((d) => UserPreferences.isAutofillTargetBlocked(d.domain));
+        metadata.webDomains.any(
+          (d) => UserPreferences.isAutofillTargetBlocked(d.domain),
+        );
   }
 
   /// Checks whether Memoir is currently set as the system autofill provider
@@ -150,7 +153,9 @@ abstract final class AutofillHandler {
     if (matches.direct.isNotEmpty || matches.linked.isNotEmpty) {
       return [
         ...matches.direct.map((c) => containerToDataset(c)),
-        ...matches.linked.map((c) => containerToDataset(c, isLinkedMatch: true)),
+        ...matches.linked.map(
+          (c) => containerToDataset(c, isLinkedMatch: true),
+        ),
       ];
     }
 

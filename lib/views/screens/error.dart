@@ -1,65 +1,58 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
-import 'package:memoir/models/assets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/assets.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Widget to show an Error when an exception occurs
 class ErrorPage extends StatelessWidget {
-  /// Error Details
   final FlutterErrorDetails errorDetails;
 
   const ErrorPage({super.key, required this.errorDetails});
 
-  /// Restarts the Application
   void _restartApp(BuildContext context) {
-    // First Removing every page from stack
     context.navigator.popUntil((_) => false);
-    // Starting again from SplashScreen Page
     context.navigator.pushNamed('/splashScreen');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Container(
-            margin: const EdgeInsets.all(10),
-            padding: const EdgeInsets.all(10),
-            width: context.mediaQuery.size.width,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  Assets.error,
-                  width: context.mediaQuery.size.width * 0.25,
-                ),
-                const Gap(20),
-                Text(
-                  "An Error Occurred!",
-                  style: context.textTheme.titleMedium?.copyWith(
-                    color: context.colorScheme.onError,
-                  ),
-                ),
-                const Gap(20),
-                Text(
-                  errorDetails.exceptionAsString(),
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: context.colorScheme.error,
-                  ),
-                ),
-                const Gap(10),
-                TextButton(
-                  onPressed: () => _restartApp(context),
-                  child: Text(
-                    "Restart",
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: Colors.greenAccent,
+      body: RetroBackdrop(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(Assets.error, width: 84),
+                    const Gap(16),
+                    Text(
+                      "Something went wrong",
+                      style: context.textTheme.titleMedium,
                     ),
-                  ),
+                    const Gap(12),
+                    Text(
+                      errorDetails.exceptionAsString(),
+                      style: context.textTheme.bodySmall?.copyWith(
+                        fontFamily: MemoirTokens.monoFont,
+                        color: context.colorScheme.error,
+                      ),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const Gap(18),
+                    FilledButton(
+                      onPressed: () => _restartApp(context),
+                      child: const Text("Restart Memoir"),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

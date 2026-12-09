@@ -31,36 +31,39 @@ class ConfirmActionSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Sheet(
       children: [
-        OverflowBar(
-          alignment: MainAxisAlignment.spaceAround,
-          children: [
-            TextButton(
-              // Pops false to indicate No decision
-              onPressed: () => context.navigator.pop(false),
-              child: Text(declineText),
-            ),
-            TextButton(
-              // Pops true to indicate No decision
-              onPressed: () => context.navigator.pop(true),
-              child: Text(acceptText),
-            )
-          ],
-        ),
-        const Gap(20),
         Text(
           title,
           style: context.textTheme.titleSmall,
           textAlign: TextAlign.center,
         ),
-        const Gap(20),
-        SizedBox(
-          height: context.mediaQuery.size.height * 0.1,
-          child: Text(
-            content,
-            style: context.textTheme.bodyLarge,
-            textAlign: TextAlign.center,
+        const Gap(10),
+        Text(
+          content,
+          style: context.textTheme.bodyMedium?.copyWith(
+            color: context.colorScheme.onSurfaceVariant,
           ),
-        )
+          textAlign: TextAlign.center,
+        ),
+        const Gap(20),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                // Pops false to indicate No decision
+                onPressed: () => context.navigator.pop(false),
+                child: Text(declineText),
+              ),
+            ),
+            const Gap(12),
+            Expanded(
+              child: FilledButton(
+                // Pops true to indicate Yes decision
+                onPressed: () => context.navigator.pop(true),
+                child: Text(acceptText),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

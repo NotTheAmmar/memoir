@@ -66,17 +66,17 @@ class Container {
     String faviconUrl = '',
     List<String> linkedSites = const [],
     String category = '',
-  })  : _id = id,
-        _name = name,
-        _username = username,
-        _email = email,
-        _phone = phone,
-        _password = password,
-        _url = url,
-        _notes = notes,
-        _faviconUrl = faviconUrl,
-        _linkedSites = List.unmodifiable(linkedSites),
-        _category = category.trim();
+  }) : _id = id,
+       _name = name,
+       _username = username,
+       _email = email,
+       _phone = phone,
+       _password = password,
+       _url = url,
+       _notes = notes,
+       _faviconUrl = faviconUrl,
+       _linkedSites = List.unmodifiable(linkedSites),
+       _category = category.trim();
 
   /// Unique Identifier for Container
   int get id => _id;
@@ -115,15 +115,15 @@ class Container {
   ///
   /// Excludes [id] — used for backup export
   Map<String, dynamic> toJson() => {
-        'name': _name,
-        'username': _username,
-        'email': _email,
-        'phone': _phone,
-        'password': _password,
-        'url': _url,
-        'notes': _notes,
-        'favicon_url': _faviconUrl,
-        'linked_sites': _linkedSites,
-        'category': _category,
-      };
+    'name': _name,
+    'username': _username,
+    'email': _email,
+    'phone': _phone,
+    'password': _password,
+    'url': _url,
+    'notes': _notes,
+    'favicon_url': _faviconUrl,
+    'linked_sites': _linkedSites,
+    'category': _category,
+  };
 }

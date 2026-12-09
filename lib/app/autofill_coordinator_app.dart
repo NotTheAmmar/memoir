@@ -51,10 +51,11 @@ class AutofillCoordinatorApp extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
+        final MemoirAccent accent = UserPreferences.accentColor;
         return MaterialApp(
           title: 'Memoir Autofill',
-          theme: lightTheme,
-          darkTheme: darkTheme,
+          theme: lightThemeFor(accent),
+          darkTheme: darkThemeFor(accent),
           themeMode: UserPreferences.themeMode,
           home: _AutofillOverlayScreen(
             key: ValueKey(
@@ -99,7 +100,9 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
       case AutofillIdleState():
         return;
       case AutofillPickState(:final metadata):
-        final String currentSite = AutofillHandler.extractPrimaryTarget(metadata);
+        final String currentSite = AutofillHandler.extractPrimaryTarget(
+          metadata,
+        );
         showModalBottomSheet<PwDataset>(
           context: context,
           isScrollControlled: true,
@@ -121,13 +124,14 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
           isScrollControlled: true,
           isDismissible: true,
           enableDrag: true,
-          builder: (_) => SaveCredentialSheet(
-            initialUsername: metadata.saveInfo?.username ?? '',
-            initialEmail: metadata.saveInfo?.email ?? '',
-            initialPhone: metadata.saveInfo?.phone ?? '',
-            initialPassword: metadata.saveInfo?.password ?? '',
-            initialUrl: url,
-          ),
+          builder:
+              (_) => SaveCredentialSheet(
+                initialUsername: metadata.saveInfo?.username ?? '',
+                initialEmail: metadata.saveInfo?.email ?? '',
+                initialPhone: metadata.saveInfo?.phone ?? '',
+                initialPassword: metadata.saveInfo?.password ?? '',
+                initialUrl: url,
+              ),
         ).then((_) async {
           widget.onResetIdle();
           await AutofillHandler.onSaveComplete();

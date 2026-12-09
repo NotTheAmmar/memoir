@@ -1,9 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
-import 'package:memoir/services/user_preferences.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// BottomSheet for changing preferences for generating random password temporary (does not change the global settings)
 class PasswordPreferencesSheet extends StatefulWidget {
@@ -111,80 +113,118 @@ class _PasswordPreferencesSheetState extends State<PasswordPreferencesSheet> {
   Widget build(BuildContext context) {
     return Sheet(
       children: [
-        Stack(
-          alignment: Alignment.center,
+        Row(
           children: [
-            Text("Preferences", style: context.textTheme.titleMedium),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: "Back",
-                // Pops the dialog without saving changes to preferences
-                onPressed: context.navigator.pop,
-                icon: const FaIcon(FontAwesomeIcons.anglesLeft),
+            RetroSquareIconButton(
+              tooltip: "Back",
+              // Pops the dialog without saving changes to preferences
+              onPressed: context.navigator.pop,
+              icon: const FaIcon(FontAwesomeIcons.anglesLeft, size: 16),
+            ),
+            Expanded(
+              child: Text(
+                "Preferences",
+                textAlign: TextAlign.center,
+                style: context.textTheme.titleSmall,
               ),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: "Save",
-                // Pops the dialog while saving changes to preferences
-                onPressed: () => context.navigator.pop((
-                  _useLetters,
-                  _includeUppercase,
-                  _includeNumbers,
-                  _includeSpecialChars,
-                  _passwordLen
-                )),
-                icon: const FaIcon(FontAwesomeIcons.solidFloppyDisk),
+            RetroSquareIconButton(
+              tooltip: "Save",
+              backgroundColor: context.colorScheme.primary,
+              borderColor: context.colorScheme.primary,
+              // Pops the dialog while saving changes to preferences
+              onPressed:
+                  () => context.navigator.pop((
+                    _useLetters,
+                    _includeUppercase,
+                    _includeNumbers,
+                    _includeSpecialChars,
+                    _passwordLen,
+                  )),
+              icon: FaIcon(
+                FontAwesomeIcons.solidFloppyDisk,
+                size: 16,
+                color: context.colorScheme.onPrimary,
               ),
             ),
           ],
         ),
-        const Gap(20),
-        CheckboxListTile(
-          contentPadding: const EdgeInsets.all(10),
-          value: _useLetters,
-          onChanged: _setUseLetters,
-          title: const Text("Letters"),
-        ),
-        CheckboxListTile(
-          contentPadding: const EdgeInsets.all(10),
-          value: _includeUppercase,
-          onChanged: _setIncludeUppercase,
-          title: const Text("Uppercase Letters"),
-        ),
-        CheckboxListTile(
-          contentPadding: const EdgeInsets.all(10),
-          value: _includeNumbers,
-          onChanged: _setIncludeNumbers,
-          title: const Text("Numbers"),
-        ),
-        CheckboxListTile(
-          contentPadding: const EdgeInsets.all(10),
-          value: _includeSpecialChars,
-          onChanged: _setIncludeSpecialChars,
-          title: const Text("Special Characters"),
-        ),
-        Container(
-          padding: const EdgeInsets.all(10),
-          child: Row(
+        const Gap(16),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
             children: [
-              Text("Length", style: context.textTheme.bodyLarge),
-              Expanded(
-                child: Slider(
-                  value: _passwordLen,
-                  onChanged: _setPassLen,
-                  min: UserPreferences.passwordLenRange.start,
-                  max: UserPreferences.passwordLenRange.end,
-                  divisions: UserPreferences.passwordLenRange.end.toInt() -
-                      UserPreferences.passwordLenRange.start.toInt(),
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 2,
                 ),
+                value: _useLetters,
+                onChanged: _setUseLetters,
+                title: const Text("Letters"),
               ),
-              Text("${_passwordLen.toInt()}"),
+              const Divider(),
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 2,
+                ),
+                value: _includeUppercase,
+                onChanged: _setIncludeUppercase,
+                title: const Text("Uppercase Letters"),
+              ),
+              const Divider(),
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 2,
+                ),
+                value: _includeNumbers,
+                onChanged: _setIncludeNumbers,
+                title: const Text("Numbers"),
+              ),
+              const Divider(),
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 2,
+                ),
+                value: _includeSpecialChars,
+                onChanged: _setIncludeSpecialChars,
+                title: const Text("Special Characters"),
+              ),
             ],
           ),
-        )
+        ),
+        const Gap(12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Text("Length", style: context.textTheme.bodyMedium),
+                Expanded(
+                  child: Slider(
+                    value: _passwordLen,
+                    onChanged: _setPassLen,
+                    min: UserPreferences.passwordLenRange.start,
+                    max: UserPreferences.passwordLenRange.end,
+                    divisions:
+                        UserPreferences.passwordLenRange.end.toInt() -
+                        UserPreferences.passwordLenRange.start.toInt(),
+                  ),
+                ),
+                Text(
+                  "${_passwordLen.toInt()}",
+                  style: context.textTheme.labelMedium?.copyWith(
+                    fontFamily: MemoirTokens.monoFont,
+                    color: context.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

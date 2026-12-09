@@ -14,8 +14,9 @@ import 'package:memoir/views/screens/error.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:secure_app_switcher/secure_app_switcher.dart';
 
-const MethodChannel _autofillHostChannel =
-    MethodChannel('com.vaultasic.memoir/autofill_host');
+const MethodChannel _autofillHostChannel = MethodChannel(
+  'com.vaultasic.memoir/autofill_host',
+);
 
 /// Entry Point of the Application (normal launch via MainActivity)
 ///
@@ -80,7 +81,8 @@ Future<void> autofillEntryPoint() async {
         return;
       }
 
-      final String capturedPassword = metadata?.saveInfo?.password?.trim() ?? '';
+      final String capturedPassword =
+          metadata?.saveInfo?.password?.trim() ?? '';
       if (metadata?.saveInfo != null && capturedPassword.isNotEmpty) {
         stateNotifier.value = AutofillSaveState(
           requestId: ++requestCounter,

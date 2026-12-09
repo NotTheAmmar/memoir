@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/models/category.dart';
 import 'package:memoir/services/local_storage.dart';
 import 'package:memoir/models/storage_keys.dart';
@@ -42,6 +43,50 @@ abstract final class UserPreferences extends ChangeNotifier {
   static set themeMode(ThemeMode value) {
     _storage.setString(StorageKey.themeMode, value.name);
 
+    themeNotifier.notifyListeners();
+  }
+
+  /// Selected fixed accent color preset (never wallpaper-tinted)
+  static MemoirAccent get accentColor {
+    final String raw = _storage.getString(
+      StorageKey.accentColor,
+      defaultValue: MemoirAccent.tangerine.name,
+    );
+    return MemoirAccent.values.firstWhere(
+      (a) => a.name == raw,
+      orElse: () => MemoirAccent.tangerine,
+    );
+  }
+
+  static set accentColor(MemoirAccent value) {
+    _storage.setString(StorageKey.accentColor, value.name);
+    themeNotifier.notifyListeners();
+  }
+
+  /// Selected minimal background texture effect
+  static MemoirBackgroundEffect get backgroundEffect {
+    final String raw = _storage.getString(
+      StorageKey.backgroundEffect,
+      defaultValue: MemoirBackgroundEffect.dots.name,
+    );
+    return MemoirBackgroundEffect.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => MemoirBackgroundEffect.dots,
+    );
+  }
+
+  static set backgroundEffect(MemoirBackgroundEffect value) {
+    _storage.setString(StorageKey.backgroundEffect, value.name);
+    themeNotifier.notifyListeners();
+  }
+
+  /// Whether vault entry cards use compact density
+  static bool get compactVault {
+    return _storage.getBool(StorageKey.compactVault);
+  }
+
+  static set compactVault(bool value) {
+    _storage.setBool(StorageKey.compactVault, value);
     themeNotifier.notifyListeners();
   }
 
@@ -245,7 +290,8 @@ abstract final class UserPreferences extends ChangeNotifier {
   /// when restoring containers from file
   ///
   /// Default: `false`
-  static bool get promptPrivateKey => _storage.getBool(StorageKey.promptPrivateKey);
+  static bool get promptPrivateKey =>
+      _storage.getBool(StorageKey.promptPrivateKey);
 
   static set promptPrivateKey(bool value) {
     _storage.setBool(StorageKey.promptPrivateKey, value);

@@ -78,7 +78,8 @@ class _CategoryPickerState extends State<CategoryPicker> {
         Row(
           children: [
             Text('Category', style: context.textTheme.labelLarge),
-            if (widget.isAutoSuggested && widget.selectedCategory.isNotEmpty) ...[
+            if (widget.isAutoSuggested &&
+                widget.selectedCategory.isNotEmpty) ...[
               const Gap(8),
               Text(
                 'Suggested',
@@ -99,7 +100,8 @@ class _CategoryPickerState extends State<CategoryPicker> {
               for (final String category in options) ...[
                 ChoiceChip(
                   label: Text(category),
-                  selected: widget.selectedCategory.toLowerCase() ==
+                  selected:
+                      widget.selectedCategory.toLowerCase() ==
                       category.toLowerCase(),
                   onSelected: (selected) {
                     widget.onChanged(selected ? category : '');

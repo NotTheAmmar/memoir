@@ -224,11 +224,8 @@ abstract final class ContainerCategories {
     String url = '',
     List<String> linkedSites = const [],
   }) {
-    final String haystack = <String>[
-      name,
-      url,
-      ...linkedSites,
-    ].join(' ').toLowerCase();
+    final String haystack =
+        <String>[name, url, ...linkedSites].join(' ').toLowerCase();
 
     if (haystack.trim().isEmpty) return '';
 

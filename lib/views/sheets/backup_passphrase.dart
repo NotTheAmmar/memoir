@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:memoir/controllers/encryptor.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/retro_chrome.dart';
 
 /// Prompts for a backup passphrase during `.bin` export or restore.
 ///
@@ -78,32 +79,34 @@ class _BackupPassphraseSheetState extends State<BackupPassphraseSheet> {
   Widget build(BuildContext context) {
     return Sheet(
       children: [
-        Stack(
-          alignment: Alignment.center,
+        Row(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: 'Cancel',
-                onPressed: _verifying ? null : () => context.navigator.pop(),
-                icon: const FaIcon(FontAwesomeIcons.xmark),
+            RetroSquareIconButton(
+              tooltip: 'Cancel',
+              onPressed: _verifying ? null : () => context.navigator.pop(),
+              icon: const FaIcon(FontAwesomeIcons.xmark, size: 16),
+            ),
+            Expanded(
+              child: Text(
+                widget.isExport ? 'Protect Backup' : 'Unlock Backup',
+                textAlign: TextAlign.center,
+                style: context.textTheme.titleSmall,
               ),
             ),
-            Text(
-              widget.isExport ? 'Protect Backup' : 'Unlock Backup',
-              style: context.textTheme.titleSmall,
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: widget.isExport ? 'Export' : 'Restore',
-                onPressed: _verifying ? null : _submit,
-                icon: const FaIcon(FontAwesomeIcons.check),
+            RetroSquareIconButton(
+              tooltip: widget.isExport ? 'Export' : 'Restore',
+              backgroundColor: context.colorScheme.primary,
+              borderColor: context.colorScheme.primary,
+              onPressed: _verifying ? null : _submit,
+              icon: FaIcon(
+                FontAwesomeIcons.check,
+                size: 16,
+                color: context.colorScheme.onPrimary,
               ),
             ),
           ],
         ),
-        const Gap(12),
+        const Gap(14),
         if (widget.isExport) ...[
           SegmentedButton<bool>(
             segments: const [
@@ -119,16 +122,17 @@ class _BackupPassphraseSheetState extends State<BackupPassphraseSheet> {
               ),
             ],
             selected: {_useMasterPassword},
-            onSelectionChanged: _verifying
-                ? null
-                : (selection) {
-                    setState(() {
-                      _useMasterPassword = selection.first;
-                      _authError = null;
-                      _passphraseCtrl.clear();
-                      _confirmCtrl.clear();
-                    });
-                  },
+            onSelectionChanged:
+                _verifying
+                    ? null
+                    : (selection) {
+                      setState(() {
+                        _useMasterPassword = selection.first;
+                        _authError = null;
+                        _passphraseCtrl.clear();
+                        _confirmCtrl.clear();
+                      });
+                    },
           ),
           const Gap(12),
         ],
@@ -138,7 +142,9 @@ class _BackupPassphraseSheetState extends State<BackupPassphraseSheet> {
                   ? 'Confirm your Master Password to encrypt this backup with Argon2id + AES-256-GCM.'
                   : 'Choose a custom passphrase for this backup. Do not forget it — backups cannot be recovered without it.')
               : 'Enter the Master Password or custom passphrase used when this backup was created.',
-          style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+          style: context.textTheme.bodySmall?.copyWith(
+            color: context.colorScheme.onSurfaceVariant,
+          ),
         ),
         const Gap(14),
         Form(
@@ -155,17 +161,19 @@ class _BackupPassphraseSheetState extends State<BackupPassphraseSheet> {
                 },
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  hintText: widget.isExport
-                      ? (_useMasterPassword
-                          ? 'Master Password'
-                          : 'Backup Passphrase')
-                      : 'Backup Passphrase',
+                  hintText:
+                      widget.isExport
+                          ? (_useMasterPassword
+                              ? 'Master Password'
+                              : 'Backup Passphrase')
+                          : 'Backup Passphrase',
                   errorText: _authError,
                   suffixIcon: IconButton(
                     tooltip: _obscurePassphrase ? 'Show' : 'Hide',
-                    onPressed: () => setState(
-                      () => _obscurePassphrase = !_obscurePassphrase,
-                    ),
+                    onPressed:
+                        () => setState(
+                          () => _obscurePassphrase = !_obscurePassphrase,
+                        ),
                     icon: FaIcon(
                       _obscurePassphrase
                           ? FontAwesomeIcons.solidEyeSlash
@@ -186,9 +194,10 @@ class _BackupPassphraseSheetState extends State<BackupPassphraseSheet> {
                     hintText: 'Confirm Passphrase',
                     suffixIcon: IconButton(
                       tooltip: _obscureConfirm ? 'Show' : 'Hide',
-                      onPressed: () => setState(
-                        () => _obscureConfirm = !_obscureConfirm,
-                      ),
+                      onPressed:
+                          () => setState(
+                            () => _obscureConfirm = !_obscureConfirm,
+                          ),
                       icon: FaIcon(
                         _obscureConfirm
                             ? FontAwesomeIcons.solidEyeSlash

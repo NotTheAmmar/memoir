@@ -45,13 +45,15 @@ class _PasswordToolsState extends State<PasswordTools> {
 
   /// Generates a random password and calls the password setter for parent
   void _generateRandomPassword() {
-    widget.randomPasswordSetter(PasswordGenerator.randomPassword(
-      letters: _useLetters,
-      uppercase: _includeUppercase,
-      numbers: _includeNumbers,
-      specialChars: _includeSpecialChars,
-      passwordLen: _passLen,
-    ));
+    widget.randomPasswordSetter(
+      PasswordGenerator.randomPassword(
+        letters: _useLetters,
+        uppercase: _includeUppercase,
+        numbers: _includeNumbers,
+        specialChars: _includeSpecialChars,
+        passwordLen: _passLen,
+      ),
+    );
   }
 
   /// Shows the `Password Preferences` BottomSheet
@@ -67,13 +69,14 @@ class _PasswordToolsState extends State<PasswordTools> {
       enableDrag: false,
       isDismissible: false,
       context: context,
-      builder: (_) => PasswordPreferencesSheet(
-        useLetters: _useLetters,
-        includeUppercase: _includeUppercase,
-        includeNumbers: _includeNumbers,
-        includeSpecialChars: _includeSpecialChars,
-        passwordLen: _passLen,
-      ),
+      builder:
+          (_) => PasswordPreferencesSheet(
+            useLetters: _useLetters,
+            includeUppercase: _includeUppercase,
+            includeNumbers: _includeNumbers,
+            includeSpecialChars: _includeSpecialChars,
+            passwordLen: _passLen,
+          ),
     ).then((result) {
       if (result == null) return;
 

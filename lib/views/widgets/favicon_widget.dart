@@ -20,11 +20,7 @@ class FaviconWidget extends StatelessWidget {
   /// Default: `24`
   final double size;
 
-  const FaviconWidget({
-    super.key,
-    required this.faviconUrl,
-    this.size = 24,
-  });
+  const FaviconWidget({super.key, required this.faviconUrl, this.size = 24});
 
   /// Derives a Google favicon URL from a raw [url] or domain string
   ///
@@ -33,9 +29,7 @@ class FaviconWidget extends StatelessWidget {
     if (url.isEmpty) return '';
 
     // Strip any trailing slashes and extract domain
-    String domain = url
-        .replaceFirst(RegExp(r'^https?://'), '')
-        .split('/')[0];
+    String domain = url.replaceFirst(RegExp(r'^https?://'), '').split('/')[0];
 
     return 'https://www.google.com/s2/favicons?domain=$domain&sz=64';
   }
@@ -55,16 +49,21 @@ class FaviconWidget extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
-      errorWidget: (_, _, _) => FaIcon(
-        FontAwesomeIcons.globe,
-        size: size,
-        color: Theme.of(context).colorScheme.outline,
-      ),
-      placeholder: (_, _) => SizedBox(
-        width: size,
-        height: size,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.outline),
-      ),
+      errorWidget:
+          (_, _, _) => FaIcon(
+            FontAwesomeIcons.globe,
+            size: size,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+      placeholder:
+          (_, _) => SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
     );
   }
 }

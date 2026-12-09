@@ -3,6 +3,15 @@ abstract final class StorageKey {
   /// Theme Mode Key
   static const String themeMode = "themeMode";
 
+  /// Selected fixed accent color preset
+  static const String accentColor = "accentColor";
+
+  /// Selected subtle background pattern effect
+  static const String backgroundEffect = "backgroundEffect";
+
+  /// Whether vault rows use compact vertical spacing
+  static const String compactVault = "compactVault";
+
   /// Authentication Key
   static const String appLock = "appLock";
 
@@ -56,8 +65,8 @@ abstract final class StorageKey {
 
   /// Is Developer Key
   static const String isDeveloper = "isDeveloper";
-  
-  /// Prompt for Private key 
+
+  /// Prompt for Private key
   static const String promptPrivateKey = "promptPrivateKey";
 
   /// User-created custom category names

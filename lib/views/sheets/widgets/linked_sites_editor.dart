@@ -135,8 +135,7 @@ class _LinkedSitesEditorState extends State<LinkedSitesEditor> {
                 controller: _siteCtrl,
                 decoration: InputDecoration(
                   hintText: "Additional website (e.g. x.com)",
-                  helperText:
-                      "Optional extra domains where this login works",
+                  helperText: "Optional extra domains where this login works",
                   helperStyle: context.textTheme.bodySmall?.copyWith(
                     color: Colors.grey,
                     fontSize: 11,

@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:memoir/app/theme.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/password_generator.dart';
@@ -101,14 +102,15 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
       if (query.isEmpty) {
         _filteredContainers = _allContainers;
       } else {
-        _filteredContainers = _allContainers.where((c) {
-          return c.name.toLowerCase().contains(query) ||
-              c.username.toLowerCase().contains(query) ||
-              c.email.toLowerCase().contains(query) ||
-              c.phone.toLowerCase().contains(query) ||
-              c.url.toLowerCase().contains(query) ||
-              c.linkedSites.any((s) => s.toLowerCase().contains(query));
-        }).toList();
+        _filteredContainers =
+            _allContainers.where((c) {
+              return c.name.toLowerCase().contains(query) ||
+                  c.username.toLowerCase().contains(query) ||
+                  c.email.toLowerCase().contains(query) ||
+                  c.phone.toLowerCase().contains(query) ||
+                  c.url.toLowerCase().contains(query) ||
+                  c.linkedSites.any((s) => s.toLowerCase().contains(query));
+            }).toList();
       }
     });
   }
@@ -139,19 +141,19 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
   }
 
   Future<void> _openGeneratorPreferences() async {
-    final result =
-        await showModalBottomSheet<(bool, bool, bool, bool, double)>(
+    final result = await showModalBottomSheet<(bool, bool, bool, bool, double)>(
       elevation: 10,
       enableDrag: false,
       isDismissible: false,
       context: context,
-      builder: (_) => PasswordPreferencesSheet(
-        useLetters: _useLetters,
-        includeUppercase: _includeUppercase,
-        includeNumbers: _includeNumbers,
-        includeSpecialChars: _includeSpecialChars,
-        passwordLen: _passwordLen,
-      ),
+      builder:
+          (_) => PasswordPreferencesSheet(
+            useLetters: _useLetters,
+            includeUppercase: _includeUppercase,
+            includeNumbers: _includeNumbers,
+            includeSpecialChars: _includeSpecialChars,
+            passwordLen: _passwordLen,
+          ),
     );
     if (result == null || !mounted) return;
     _useLetters = result.$1;
@@ -163,15 +165,12 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
   }
 
   void _fillGeneratedPassword() {
-    final String password = _generatedPassword.isNotEmpty
-        ? _generatedPassword
-        : _generateNewPassword();
+    final String password =
+        _generatedPassword.isNotEmpty
+            ? _generatedPassword
+            : _generateNewPassword();
     context.navigator.pop(
-      PwDataset(
-        label: 'Generated Password',
-        username: '',
-        password: password,
-      ),
+      PwDataset(label: 'Generated Password', username: '', password: password),
     );
   }
 
@@ -179,11 +178,13 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
     if (_generatedPassword.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _generatedPassword));
     if (!mounted) return;
-    context.messenger.showSnackBar(const SnackBar(
-      duration: Duration(seconds: 2),
-      showCloseIcon: true,
-      content: Text("Generated password copied"),
-    ));
+    context.messenger.showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 2),
+        showCloseIcon: true,
+        content: Text("Generated password copied"),
+      ),
+    );
   }
 
   @override
@@ -241,7 +242,9 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
               ),
               subtitle: Text(
                 "Remember this site under the chosen account",
-                style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -260,7 +263,7 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
           else
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -274,7 +277,10 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
                         IconButton(
                           tooltip: "Preferences",
                           onPressed: _openGeneratorPreferences,
-                          icon: const FaIcon(FontAwesomeIcons.sliders, size: 14),
+                          icon: const FaIcon(
+                            FontAwesomeIcons.sliders,
+                            size: 14,
+                          ),
                         ),
                         IconButton(
                           tooltip: "Regenerate",
@@ -296,18 +302,25 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
                     ),
                     SelectableText(
                       _generatedPassword,
-                      style: context.textTheme.bodyLarge,
+                      style: context.textTheme.bodyLarge?.copyWith(
+                        fontFamily: MemoirTokens.monoFont,
+                      ),
                     ),
                     const Gap(4),
-                    Builder(builder: (_) {
-                      final (status, color) =
-                          PasswordGenerator.getStatus(_generatedPassword);
-                      return Text(
-                        status,
-                        style: context.textTheme.bodySmall?.copyWith(color: color),
-                      );
-                    }),
-                    const Gap(10),
+                    Builder(
+                      builder: (_) {
+                        final (status, color) = PasswordGenerator.getStatus(
+                          _generatedPassword,
+                        );
+                        return Text(
+                          status,
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: color,
+                          ),
+                        );
+                      },
+                    ),
+                    const Gap(12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -320,7 +333,7 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
                 ),
               ),
             ),
-          const Gap(10),
+          const Gap(12),
 
           // ── Container List ─────────────────────────────────
           if (_loading)
@@ -333,33 +346,40 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 "No credentials found",
-                style: context.textTheme.bodyMedium,
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _filteredContainers.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, index) {
-                final my.Container c = _filteredContainers[index];
-                final String primaryId = c.username.isNotEmpty
-                    ? c.username
-                    : (c.email.isNotEmpty ? c.email : c.phone);
-                return ListTile(
-                  leading: FaviconWidget(faviconUrl: c.faviconUrl, size: 24),
-                  title: Text(c.name),
-                  subtitle: primaryId.isNotEmpty
-                      ? Text(
-                          primaryId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  onTap: () => _selectContainer(c),
-                );
-              },
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _filteredContainers.length,
+                separatorBuilder: (_, _) => const Divider(),
+                itemBuilder: (_, index) {
+                  final my.Container c = _filteredContainers[index];
+                  final String primaryId =
+                      c.username.isNotEmpty
+                          ? c.username
+                          : (c.email.isNotEmpty ? c.email : c.phone);
+                  return ListTile(
+                    leading: FaviconWidget(faviconUrl: c.faviconUrl, size: 24),
+                    title: Text(c.name),
+                    subtitle:
+                        primaryId.isNotEmpty
+                            ? Text(
+                              primaryId,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                            : null,
+                    onTap: () => _selectContainer(c),
+                  );
+                },
+              ),
             ),
         ],
 

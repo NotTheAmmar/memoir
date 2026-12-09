@@ -27,9 +27,10 @@ class LocalStorage {
     _preferences = await SharedPreferences.getInstance();
 
     final String rawKey = dotenv.env["SHARED_PREFERENCES_ENCRYPTION_KEY"]!;
-    final String aesKey = rawKey.length >= 16
-        ? rawKey.substring(0, 16)
-        : rawKey.padRight(16, '_');
+    final String aesKey =
+        rawKey.length >= 16
+            ? rawKey.substring(0, 16)
+            : rawKey.padRight(16, '_');
 
     await EncryptedSharedPreferences.initialize(aesKey);
     _securePreferences = EncryptedSharedPreferences.getInstance();

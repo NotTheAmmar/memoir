@@ -31,32 +31,35 @@ void main() {
   );
 
   group('Encryptor AES-256-GCM field encryption', () {
-    test('encrypts with v2: prefix and random nonces, and decrypts cleanly', () async {
-      const String secret = 'sUp3r!Secret#Vault_2026';
+    test(
+      'encrypts with v2: prefix and random nonces, and decrypts cleanly',
+      () async {
+        const String secret = 'sUp3r!Secret#Vault_2026';
 
-      final String encA = await Encryptor.encryptPassword(
-        secret,
-        keyBase64: key1Base64,
-      );
-      final String encB = await Encryptor.encryptPassword(
-        secret,
-        keyBase64: key1Base64,
-      );
+        final String encA = await Encryptor.encryptPassword(
+          secret,
+          keyBase64: key1Base64,
+        );
+        final String encB = await Encryptor.encryptPassword(
+          secret,
+          keyBase64: key1Base64,
+        );
 
-      expect(encA, startsWith(Encryptor.gcmFieldPrefix));
-      expect(encB, startsWith(Encryptor.gcmFieldPrefix));
-      expect(encA, isNot(equals(encB)));
-      expect(Encryptor.isLegacyCiphertext(encA), isFalse);
+        expect(encA, startsWith(Encryptor.gcmFieldPrefix));
+        expect(encB, startsWith(Encryptor.gcmFieldPrefix));
+        expect(encA, isNot(equals(encB)));
+        expect(Encryptor.isLegacyCiphertext(encA), isFalse);
 
-      expect(
-        await Encryptor.decryptPassword(encA, keyBase64: key1Base64),
-        secret,
-      );
-      expect(
-        await Encryptor.decryptPassword(encB, keyBase64: key1Base64),
-        secret,
-      );
-    });
+        expect(
+          await Encryptor.decryptPassword(encA, keyBase64: key1Base64),
+          secret,
+        );
+        expect(
+          await Encryptor.decryptPassword(encB, keyBase64: key1Base64),
+          secret,
+        );
+      },
+    );
 
     test('rejects tampered ciphertext and wrong key', () async {
       final String encrypted = await Encryptor.encryptPassword(
@@ -117,15 +120,24 @@ void main() {
       expect(migrated['password'], startsWith(Encryptor.gcmFieldPrefix));
 
       expect(
-        await Encryptor.decryptPassword(migrated['username']!, keyBase64: key2Base64),
+        await Encryptor.decryptPassword(
+          migrated['username']!,
+          keyBase64: key2Base64,
+        ),
         'ammar_dev',
       );
       expect(
-        await Encryptor.decryptPassword(migrated['phone']!, keyBase64: key2Base64),
+        await Encryptor.decryptPassword(
+          migrated['phone']!,
+          keyBase64: key2Base64,
+        ),
         '+15550001111',
       );
       expect(
-        await Encryptor.decryptPassword(migrated['password']!, keyBase64: key2Base64),
+        await Encryptor.decryptPassword(
+          migrated['password']!,
+          keyBase64: key2Base64,
+        ),
         'hunter2',
       );
 
@@ -147,93 +159,96 @@ void main() {
       await UserPreferences.initializeStorage();
     });
 
-    test('derives salted key, stores verifier hash, and clears plaintext password', () async {
-      UserPreferences.aesKey = '';
-      UserPreferences.vaultSalt = '';
-      UserPreferences.masterPasswordHash = '';
-      UserPreferences.masterPassword = 'stale-plaintext-password';
+    test(
+      'derives salted key, stores verifier hash, and clears plaintext password',
+      () async {
+        UserPreferences.aesKey = '';
+        UserPreferences.vaultSalt = '';
+        UserPreferences.masterPasswordHash = '';
+        UserPreferences.masterPassword = 'stale-plaintext-password';
 
-      await Encryptor.initializeKeys('  CorrectHorse#99  ');
+        await Encryptor.initializeKeys('  CorrectHorse#99  ');
 
-      expect(UserPreferences.isVaultConfigured, isTrue);
-      expect(UserPreferences.aesKey, isNotEmpty);
-      expect(UserPreferences.vaultSalt, isNotEmpty);
-      expect(base64Decode(UserPreferences.vaultSalt).length, 16);
-      expect(UserPreferences.masterPasswordHash, isNotEmpty);
-      expect(UserPreferences.masterPassword, isEmpty);
+        expect(UserPreferences.isVaultConfigured, isTrue);
+        expect(UserPreferences.aesKey, isNotEmpty);
+        expect(UserPreferences.vaultSalt, isNotEmpty);
+        expect(base64Decode(UserPreferences.vaultSalt).length, 16);
+        expect(UserPreferences.masterPasswordHash, isNotEmpty);
+        expect(UserPreferences.masterPassword, isEmpty);
 
-      expect(
-        await Encryptor.verifyMasterPassword('CorrectHorse#99'),
-        isTrue,
-      );
-      expect(
-        await Encryptor.verifyMasterPassword('  CorrectHorse#99  '),
-        isTrue,
-      );
-      expect(
-        await Encryptor.verifyMasterPassword('WrongPassword#99'),
-        isFalse,
-      );
-      expect(
-        await Encryptor.verifyMasterPassword(''),
-        isFalse,
-      );
-    });
+        expect(await Encryptor.verifyMasterPassword('CorrectHorse#99'), isTrue);
+        expect(
+          await Encryptor.verifyMasterPassword('  CorrectHorse#99  '),
+          isTrue,
+        );
+        expect(
+          await Encryptor.verifyMasterPassword('WrongPassword#99'),
+          isFalse,
+        );
+        expect(await Encryptor.verifyMasterPassword(''), isFalse);
+      },
+    );
   });
 
   group('Transitional v2 passphrase & legacy v1 RSA backups', () {
-    test('encryptBackupWithPassphrase & decryptBackupWithPassphrase round-trip and reject wrong passphrase', () async {
-      const String payload =
-          '[{"name":"GitHub","password":"pw","category":"Dev"}]';
-      const String passphrase = 'my-backup-passphrase';
+    test(
+      'encryptBackupWithPassphrase & decryptBackupWithPassphrase round-trip and reject wrong passphrase',
+      () async {
+        const String payload =
+            '[{"name":"GitHub","password":"pw","category":"Dev"}]';
+        const String passphrase = 'my-backup-passphrase';
 
-      final String encoded = await Encryptor.encryptBackupWithPassphrase(
-        payload,
-        passphrase,
-      );
+        final String encoded = await Encryptor.encryptBackupWithPassphrase(
+          payload,
+          passphrase,
+        );
 
-      expect(
-        Encryptor.detectBackupFormat(encoded),
-        BackupFormat.passphraseV2,
-      );
+        expect(
+          Encryptor.detectBackupFormat(encoded),
+          BackupFormat.passphraseV2,
+        );
 
-      final Map<String, dynamic> envelope = jsonDecode(
-        utf8.decode(base64Decode(encoded)),
-      ) as Map<String, dynamic>;
-      expect(envelope['v'], 2);
-      expect(envelope['kdf'], 'argon2id');
-      expect(envelope['cipher'], 'aes-256-gcm');
-      expect(base64Decode(envelope['salt'] as String).length, 16);
-      expect(base64Decode(envelope['nonce'] as String).length, 12);
+        final Map<String, dynamic> envelope =
+            jsonDecode(utf8.decode(base64Decode(encoded)))
+                as Map<String, dynamic>;
+        expect(envelope['v'], 2);
+        expect(envelope['kdf'], 'argon2id');
+        expect(envelope['cipher'], 'aes-256-gcm');
+        expect(base64Decode(envelope['salt'] as String).length, 16);
+        expect(base64Decode(envelope['nonce'] as String).length, 12);
 
-      expect(
-        await Encryptor.decryptBackupWithPassphrase(encoded, passphrase),
-        payload,
-      );
+        expect(
+          await Encryptor.decryptBackupWithPassphrase(encoded, passphrase),
+          payload,
+        );
 
-      await expectLater(
-        Encryptor.decryptBackupWithPassphrase(encoded, 'wrong-passphrase'),
-        throwsA(isA<crypto.SecretBoxAuthenticationError>()),
-      );
-    });
+        await expectLater(
+          Encryptor.decryptBackupWithPassphrase(encoded, 'wrong-passphrase'),
+          throwsA(isA<crypto.SecretBoxAuthenticationError>()),
+        );
+      },
+    );
 
-    test('detectBackupFormat identifies legacy RSA v1 backups and decrypts cleanly', () async {
-      UserPreferences.aesKey = '';
-      UserPreferences.privateKey = '';
-      UserPreferences.publicKey = '';
-      await Encryptor.initializeKeys('MasterPass#123');
+    test(
+      'detectBackupFormat identifies legacy RSA v1 backups and decrypts cleanly',
+      () async {
+        UserPreferences.aesKey = '';
+        UserPreferences.privateKey = '';
+        UserPreferences.publicKey = '';
+        await Encryptor.initializeKeys('MasterPass#123');
 
-      const String payload = '[{"name":"LegacyEntry","password":"old"}]';
-      final String legacyBin = Encryptor.encryptFile(
-        payload,
-        UserPreferences.publicKey,
-      );
+        const String payload = '[{"name":"LegacyEntry","password":"old"}]';
+        final String legacyBin = Encryptor.encryptFile(
+          payload,
+          UserPreferences.publicKey,
+        );
 
-      expect(
-        Encryptor.detectBackupFormat(legacyBin),
-        BackupFormat.legacyRsaV1,
-      );
-      expect(Encryptor.decryptFile(legacyBin, null), payload);
-    });
+        expect(
+          Encryptor.detectBackupFormat(legacyBin),
+          BackupFormat.legacyRsaV1,
+        );
+        expect(Encryptor.decryptFile(legacyBin, null), payload);
+      },
+    );
   });
 }

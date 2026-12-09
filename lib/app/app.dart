@@ -28,10 +28,11 @@ class App extends StatelessWidget {
     return AnimatedBuilder(
       animation: UserPreferences.themeNotifier,
       builder: (_, _) {
+        final MemoirAccent accent = UserPreferences.accentColor;
         return MaterialApp(
           title: 'Memoir',
-          theme: lightTheme,
-          darkTheme: darkTheme,
+          theme: lightThemeFor(accent),
+          darkTheme: darkThemeFor(accent),
           themeMode: UserPreferences.themeMode,
           navigatorObservers: [secureAppSwitcherRouteObserver],
           initialRoute: Routes.splashScreen,
