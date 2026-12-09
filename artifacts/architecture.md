@@ -4,18 +4,18 @@
 
 Memoir is structured into four layers under `lib/`:
 
-- `lib/models/` — Data models (`Container`), route constants (`Routes`), asset paths (`Assets`), and storage keys (`StorageKey`).
+- `lib/models/` — Data models (`Container`, `ContainerCategories`), route constants (`Routes`), asset paths (`Assets`), and storage keys (`StorageKey`).
 - `lib/services/` — Platform & storage wrappers:
   - `LocalStorage` (`SharedPreferences` + `EncryptedSharedPreferences` keyed from `.env`).
-  - `UserPreferences` (typed getters/setters and `themeNotifier` for reactive theme updates).
+  - `UserPreferences` (typed getters/setters including categories, autofill blocklist, appearance customization, vault salt/verifier hash, and `themeNotifier` for reactive theme updates).
   - `LocalAuthenticator` (`local_auth` biometric/device-lock wrapper).
   - `InstalledAppsCache` (two-phase in-memory cache of installed Android apps and per-package icons for `AppPickerSheet`, `AppIconWidget`, and linked-app pills).
 - `lib/controllers/` — Business logic:
-  - `SQLite` (`sqflite` v4 database, AES field encryption on write/read, domain & linked-site matching).
-  - `Encryptor` (Argon2id key derivation, AES-CBC per-field encryption, RSA + AES-CBC `.bin` backup encryption).
+  - `SQLite` (`sqflite` v5 database with `category` column, AES field encryption on write/read, lazy CBC -> GCM migration, domain & linked-site matching).
+  - `Encryptor` (Argon2id key derivation with random 16-byte salt & verifier hash, authenticated `v2:` AES-256-GCM per-field encryption with CBC read fallback, passphrase v2 `.bin` backup crypto, and transitional legacy RSA v1 backup support).
   - `PasswordGenerator` (configurable random password generation & strength scoring).
-  - `AutofillHandler` (bridges `flutter_autofill_service` with `SQLite` and `UserPreferences`).
-- `lib/app/` & `lib/views/` — UI shells, screens, modal bottom sheets, and reusable widgets.
+  - `AutofillHandler` (bridges `flutter_autofill_service` with `SQLite` and `UserPreferences`, enforcing blocklists and site normalization).
+- `lib/app/` & `lib/views/` — UI shells (`App`, `AutofillCoordinatorApp`, `theme.dart` tokens/presets), retro-minimal screens, full-screen create/edit pages, modal bottom sheets, and shared chrome widgets (`RetroBackdrop`, `MemoirLogoMark`, `RetroSquareIconButton`, `RetroSectionHeader`).
 
 ## Dual Entrypoints (Normal App vs. Android Autofill)
 
@@ -43,6 +43,6 @@ Memoir separates normal app launches from Android Autofill overlays to avoid bla
 
 ## Key Conventions
 
-- Utility/service classes (`SQLite`, `Encryptor`, `AutofillHandler`, `UserPreferences`, etc.) are `abstract final` classes with `static` members.
+- Utility/service classes (`SQLite`, `Encryptor`, `AutofillHandler`, `UserPreferences`, `ContainerCategories`, etc.) are `abstract final` classes with `static` members.
 - `Container` is aliased as `import 'package:memoir/models/container.dart' as my;` wherever Flutter's `Container` widget is in scope.
-- All CRUD and confirmation dialogs use modal bottom sheets (`Sheet` wrapper).
+- Hybrid navigation: quick-view (`ContainerSheet`), autofill overlays (`PickCredentialSheet`, `SaveCredentialSheet`), pickers, and confirmations use modal bottom sheets (`Sheet` wrapper), while multi-field container forms (`NewContainerSheet`, `EditContainerSheet`) push full-screen `Scaffold` routes with `SingleChildScrollView` so all `FormField`s remain mounted while typing or scrolling.

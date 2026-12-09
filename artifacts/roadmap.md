@@ -13,27 +13,27 @@
 
 - Shipped `v3.0.0` release APK (legacy `v1.1.1`, `v2.0.0`, `v2.1.0`, and `v3.0.0` released).
 
-## Current Target (`v3.5.0` — Locked In)
+### `v3.5.0` (Completed on branch `3.5.0`)
 
-1. **Tooling & Package Upgrades:** Update Flutter/Dart dependencies (`pubspec.yaml`) and Android build tooling (AGP, Kotlin, Gradle, desugar_jdk_libs as compatible).
+1. **Tooling & Package Upgrades:** Upgraded to Flutter `3.50.2` / Dart `3.14.2`, `material_ui`, updated `pubspec.yaml` dependencies, AGP `9.3.1`, Kotlin `2.4.20`, and `compileSdk = 37`.
 2. **Encryption Hardening (SQLite v5 + Storage):**
-   - Replace `AES-CBC` with authenticated **AES-256-GCM** using existing `cryptography` / `cryptography_flutter` (and drop `encrypt` once migration is complete).
-   - Use a real random 16-byte salt (`nonce`) in `Argon2id` key derivation (replacing `nonce: []`).
-   - Stop persisting plaintext `masterPassword` in `EncryptedSharedPreferences`; verify Master Password via an Argon2id verifier hash instead, while keeping `aesKey` for biometric unlock.
-   - Transparently re-encrypt existing v4 rows during the v5 SQLite migration.
+   - Upgraded per-field encryption to authenticated **AES-256-GCM** (`v2:` payload prefix) via `cryptography` while keeping a read-only `AES-CBC` decoder and migrating legacy `v3.0.0` rows lazily/on upgrade.
+   - Added a random 16-byte `vaultSalt` in `Argon2id` key derivation (`StorageKey.vaultSalt`) and stopped persisting plaintext `masterPassword` in storage (replaced with `StorageKey.masterPasswordHash` verifier).
 3. **Categories & Auto-Categorization:**
-   - Add `category` to `Container` (SQLite v5 column + backup JSON, defaulting to `'Uncategorized'` / `''` for older backups).
-   - Support user-selectable/customizable categories plus optional offline keyword/domain auto-categorization suggestions during creation/import/autofill save.
+   - Added `category` column in SQLite v5 + backup JSON (defaulting empty for older backups).
+   - Built curated categories (`Apps`, `Websites`, `Email`, `Social`, `Finance`, `Work`, `Gaming`, `Shopping`, `Dev`, `Other`) + custom user categories, offline keyword/domain auto-suggestions (`ContainerCategories`), and interactive category filter chips in Vault search.
 4. **Transitional Backup & Restore (`.bin`):**
-   - **New default (RSA-free):** Encrypt `.bin` backups with **Argon2id (random 16-byte salt) + AES-256-GCM** using a user-entered passphrase / Master Password (`format_version: 2`), eliminating QR/key copy-paste for personal backups.
-   - **Legacy compatibility:** Continue supporting **legacy RSA + AES-CBC `.bin` import/export** during `v3.5.0` as a transitional bridge; drop RSA backup support in `v4.0.0`.
-5. **Autofill UX & Bug Fixes:**
-   - Keep `url` and `linked_sites` on containers for cross-platform desktop support later.
-   - Allow generating a random password directly inside the Android autofill flow (`/autofill_select` / `PickCredentialSheet` and/or inline signup dataset) so users don't have to leave an app/browser to create a container first; let `SaveCredentialSheet` capture the full credential + URL/package on submit.
-   - Fix false-positive save prompts on non-password inputs (e.g., Duolingo typing exercises triggering `SaveInfo` without a real password field).
-   - Add a **"Never ask for this app/site"** autofill blocklist action on `SaveCredentialSheet` plus a management UI in `AutofillSettings` to view and revert excluded sites/apps.
+   - Added **passphrase-based v2 `.bin` backups** (`Argon2id` + `AES-256-GCM` keyed from Master Password or custom passphrase) as the default export format.
+   - Preserved **legacy RSA v1 `.bin` export & restore** (auto-detected on import, marked deprecated for removal in `v4.0.0`).
+5. **Autofill "Generate Password", Save Bug Fix & Blocklist:**
+   - Fixed non-password inputs triggering `SaveInfo` / `SaveCredentialSheet` (ensuring a non-empty captured password is required).
+   - Added `"Never ask for <site/app>"` blocklist action on `SaveCredentialSheet` plus an **Excluded Sites & Apps** management UI in `AutofillSettings` (and native enforcement in `AutofillPreferenceStore`).
+   - Added inline **"Generate & Fill Password"** directly inside `PickCredentialSheet` (filling only password datasets cleanly so existing usernames remain untouched).
 6. **Complete UI / Design Overhaul:**
-   - Redesign theme (`lib/app/theme.dart`), Vault screen, category filtering, Container detail/edit/new sheets, Autofill sheets, Authentication/Setup screens, and Settings pages with a cohesive modern visual language.
+   - Implemented Memoir's **Modern-Minimal Retro** design system (`MemoirTokens`, fixed Warm Paper light & Matte Charcoal dark palettes without wallpaper tinting, `RobotoMono` metadata, `RetroBackdrop`, `MemoirLogoMark`, `RetroSquareIconButton`, `RetroSectionHeader`).
+   - Replaced `assets/images/memoir.png` with the unified rotary-dial logo and regenerated Android launcher icons.
+   - Built full Appearance customization in `AppearanceSettings` (Theme Mode, 6 retro Accent Color presets, 4 subtle Background Textures, Compact Vault density, and live preview).
+   - Upgraded `NewContainerSheet` / `EditContainerSheet` to full-screen pages while retaining bottom sheets for quick views and autofill overlays.
 
 ---
 
