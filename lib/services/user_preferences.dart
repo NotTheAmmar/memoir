@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/services/local_storage.dart';
 import 'package:memoir/models/storage_keys.dart';
 
@@ -248,5 +249,36 @@ abstract final class UserPreferences extends ChangeNotifier {
 
   static set promptPrivateKey(bool value) {
     _storage.setBool(StorageKey.promptPrivateKey, value);
+  }
+
+  /// User-defined custom category names
+  static List<String> get customCategories {
+    return _storage.getStringList(StorageKey.customCategories);
+  }
+
+  static set customCategories(List<String> value) {
+    _storage.setStringList(StorageKey.customCategories, value);
+  }
+
+  /// Adds [rawCategory] to [customCategories] if non-empty, non-built-in,
+  /// and not already present (case-insensitive). Returns the normalized name.
+  static String addCustomCategory(String rawCategory) {
+    final String normalized = ContainerCategories.normalize(rawCategory);
+    if (normalized.isEmpty) return '';
+
+    final bool isBuiltIn = ContainerCategories.builtIn.any(
+      (c) => c.toLowerCase() == normalized.toLowerCase(),
+    );
+    if (isBuiltIn) return normalized;
+
+    final List<String> existing = List<String>.of(customCategories);
+    for (final String entry in existing) {
+      if (entry.toLowerCase() == normalized.toLowerCase()) {
+        return entry;
+      }
+    }
+    existing.add(normalized);
+    customCategories = existing;
+    return normalized;
   }
 }

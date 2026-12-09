@@ -45,10 +45,15 @@ class Container {
   /// (e.g., OAuth / "Sign in with Google"). Stored as plaintext JSON list.
   final List<String> _linkedSites;
 
+  /// Optional category label (e.g., "Finance", "Social", or custom name).
+  ///
+  /// Stored as plaintext in SQLite; empty string means uncategorized.
+  final String _category;
+
   /// Creates a [Container] with all credential fields
   ///
   /// New fields ([username], [email], [phone], [url], [notes], [faviconUrl],
-  /// [linkedSites]) default to empty values for backward compatibility.
+  /// [linkedSites], [category]) default to empty values for backward compatibility.
   Container({
     required int id,
     required String name,
@@ -60,6 +65,7 @@ class Container {
     String notes = '',
     String faviconUrl = '',
     List<String> linkedSites = const [],
+    String category = '',
   })  : _id = id,
         _name = name,
         _username = username,
@@ -69,7 +75,8 @@ class Container {
         _url = url,
         _notes = notes,
         _faviconUrl = faviconUrl,
-        _linkedSites = List.unmodifiable(linkedSites);
+        _linkedSites = List.unmodifiable(linkedSites),
+        _category = category.trim();
 
   /// Unique Identifier for Container
   int get id => _id;
@@ -101,6 +108,9 @@ class Container {
   /// Linked websites or package names where this account is used to log in
   List<String> get linkedSites => _linkedSites;
 
+  /// Optional category label for [name] (`''` if uncategorized)
+  String get category => _category;
+
   /// JSON representation of Container
   ///
   /// Excludes [id] — used for backup export
@@ -114,5 +124,6 @@ class Container {
         'notes': _notes,
         'favicon_url': _faviconUrl,
         'linked_sites': _linkedSites,
+        'category': _category,
       };
 }

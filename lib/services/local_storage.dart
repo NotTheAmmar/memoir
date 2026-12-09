@@ -60,6 +60,16 @@ class LocalStorage {
     _preferences.setString(key, value);
   }
 
+  /// Returns a `List<String>` value for the specified [key]
+  List<String> getStringList(String key) {
+    return _preferences.getStringList(key) ?? const [];
+  }
+
+  /// Set a `List<String>` value for the specified [key]
+  void setStringList(String key, List<String> value) {
+    _preferences.setStringList(key, value);
+  }
+
   /// Returns `String` value from encrypted data
   String getSecureValue(String key, {String defaultValue = ''}) {
     return _securePreferences.getString(key) ?? defaultValue;

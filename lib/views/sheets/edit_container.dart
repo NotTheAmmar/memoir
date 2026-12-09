@@ -8,6 +8,7 @@ import 'package:memoir/views/sheets/widgets/linked_sites_editor.dart';
 import 'package:memoir/views/sheets/widgets/password_tools.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
 import 'package:memoir/models/container.dart' as my;
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
 
 /// ModalBottomSheet for editing a [my.Container]
@@ -60,6 +61,9 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
   /// Websites/apps where this account is used for login
   late List<String> _linkedSites;
 
+  /// Selected category label
+  late String _category;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +79,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
     _urlCtrl.text = widget.container.url;
     _notesCtrl.text = widget.container.notes;
     _linkedSites = List.of(widget.container.linkedSites);
+    _category = widget.container.category;
   }
 
   @override
@@ -136,6 +141,7 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
         notes: _notesCtrl.text.trim(),
         faviconUrl: faviconUrl,
         linkedSites: _linkedSites,
+        category: _category,
       ));
 
       // Popping `true` to show SnackBar message for updating container
@@ -306,6 +312,13 @@ class _EditContainerSheetState extends State<EditContainerSheet> {
               LinkedSitesEditor(
                 sites: _linkedSites,
                 onChanged: (sites) => setState(() => _linkedSites = sites),
+              ),
+              const Gap(12),
+
+              // ── Category ──────────────────────────────────
+              CategoryPicker(
+                selectedCategory: _category,
+                onChanged: (cat) => setState(() => _category = cat),
               ),
               const Gap(12),
 

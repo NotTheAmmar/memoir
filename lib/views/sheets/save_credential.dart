@@ -3,9 +3,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
 
 /// Bottom sheet shown when Android's autofill detects new credentials in another app.
@@ -79,6 +81,12 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
   /// Whether to update [_matchingExisting] instead of creating a new container
   bool _updateExisting = false;
 
+  /// Selected or auto-suggested category for a new container
+  String _category = '';
+
+  /// Whether the user manually picked [_category]
+  bool _categoryManuallySet = false;
+
   @override
   void initState() {
     super.initState();
@@ -93,8 +101,20 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
     _emailCtrl = TextEditingController(text: widget.initialEmail);
     _phoneCtrl = TextEditingController(text: widget.initialPhone);
     _passwordCtrl = TextEditingController(text: widget.initialPassword);
+    _category = ContainerCategories.suggest(
+      name: baseName,
+      url: widget.initialUrl,
+    );
 
-    _urlCtrl.addListener(() => setState(() {}));
+    _urlCtrl.addListener(() {
+      if (!_categoryManuallySet) {
+        _category = ContainerCategories.suggest(
+          name: _nameCtrl.text,
+          url: _urlCtrl.text,
+        );
+      }
+      setState(() {});
+    });
 
     if (!_vaultNotSetup) {
       _detectExisting(baseName);
@@ -195,6 +215,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
               ? existing.faviconUrl
               : FaviconWidget.faviconUrlFromDomain(url),
           linkedSites: existing.linkedSites,
+          category: existing.category.isNotEmpty ? existing.category : _category,
         ),
       );
       if (mounted) context.navigator.pop(true);
@@ -218,6 +239,7 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
       phone: newPhone,
       url: url,
       faviconUrl: faviconUrl,
+      category: _category,
     );
     if (mounted) context.navigator.pop(true);
   }
@@ -369,6 +391,17 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                     ),
                   ],
                 ),
+                if (!_updateExisting) ...[
+                  const Gap(12),
+                  CategoryPicker(
+                    selectedCategory: _category,
+                    isAutoSuggested: !_categoryManuallySet,
+                    onChanged: (cat) => setState(() {
+                      _category = cat;
+                      _categoryManuallySet = true;
+                    }),
+                  ),
+                ],
               ],
             ),
           ),

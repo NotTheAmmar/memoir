@@ -5,6 +5,7 @@ import 'package:android_path_provider/android_path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/encryptor.dart';
@@ -176,6 +177,26 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
 
           // No Container with same name exists
         } else {
+          final List<String> linkedSites =
+              (container['linked_sites'] as List<dynamic>?)
+                      ?.map((e) => e.toString())
+                      .toList() ??
+                  const [];
+          final bool hasCategoryKey =
+              container is Map && container.containsKey('category');
+          final String category = hasCategoryKey
+              ? ContainerCategories.normalize(
+                  (container['category'] as String?) ?? '',
+                )
+              : ContainerCategories.suggest(
+                  name: (container['name'] as String?) ?? '',
+                  url: (container['url'] as String?) ?? '',
+                  linkedSites: linkedSites,
+                );
+          if (category.isNotEmpty) {
+            UserPreferences.addCustomCategory(category);
+          }
+
           return SQLite.addContainer(
             container['name'],
             container['password'],
@@ -185,10 +206,8 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
             url: container['url'] ?? '',
             notes: container['notes'] ?? '',
             faviconUrl: container['favicon_url'] ?? '',
-            linkedSites: (container['linked_sites'] as List<dynamic>?)
-                    ?.map((e) => e.toString())
-                    .toList() ??
-                const [],
+            linkedSites: linkedSites,
+            category: category,
           );
         }
       });

@@ -4,9 +4,11 @@ import 'package:gap/gap.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/controllers/password_generator.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/views/sheets/widgets/linked_sites_editor.dart';
 import 'package:memoir/views/sheets/widgets/password_tools.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
+import 'package:memoir/views/widgets/category_picker.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
 
 /// ModalBottomSheet Widget for Adding a new Container aka Password
@@ -56,20 +58,29 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
   /// Websites/apps where this account is used for login
   List<String> _linkedSites = [];
 
+  /// Selected or auto-suggested category
+  String _category = '';
+
+  /// Whether the user manually overrode [_category]
+  bool _categoryManuallySet = false;
+
   @override
   void initState() {
     super.initState();
 
     SQLite.getDefaultContainerName().then((name) {
+      if (!mounted) return;
       _nameCtrl.text = name;
     });
 
+    _nameCtrl.addListener(_updateSuggestedCategory);
     _passwordCtrl.addListener(_passwordListener);
     _urlCtrl.addListener(_urlListener);
   }
 
   @override
   void dispose() {
+    _nameCtrl.removeListener(_updateSuggestedCategory);
     _passwordCtrl.removeListener(_passwordListener);
     _urlCtrl.removeListener(_urlListener);
 
@@ -94,8 +105,24 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
     });
   }
 
-  /// Listener to rebuild so the favicon preview updates when URL changes
-  void _urlListener() => setState(() {});
+  /// Updates the auto-suggested category unless the user manually chose one
+  void _updateSuggestedCategory() {
+    if (_categoryManuallySet) return;
+    final String suggested = ContainerCategories.suggest(
+      name: _nameCtrl.text,
+      url: _urlCtrl.text,
+      linkedSites: _linkedSites,
+    );
+    if (suggested != _category) {
+      setState(() => _category = suggested);
+    }
+  }
+
+  /// Listener to rebuild so the favicon preview and category suggestion update
+  void _urlListener() {
+    _updateSuggestedCategory();
+    setState(() {});
+  }
 
   /// Validates the `Name` form field
   String? _validateName(String? value) {
@@ -134,6 +161,7 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
         notes: _notesCtrl.text.trim(),
         faviconUrl: faviconUrl,
         linkedSites: _linkedSites,
+        category: _category,
       );
 
       // Popped true to refresh the Containers List
@@ -257,7 +285,21 @@ class _NewContainerSheetState extends State<NewContainerSheet> {
               // ── Linked Sites / Used On ────────────────────
               LinkedSitesEditor(
                 sites: _linkedSites,
-                onChanged: (sites) => setState(() => _linkedSites = sites),
+                onChanged: (sites) {
+                  setState(() => _linkedSites = sites);
+                  _updateSuggestedCategory();
+                },
+              ),
+              const Gap(12),
+
+              // ── Category ──────────────────────────────────
+              CategoryPicker(
+                selectedCategory: _category,
+                isAutoSuggested: !_categoryManuallySet,
+                onChanged: (cat) => setState(() {
+                  _category = cat;
+                  _categoryManuallySet = true;
+                }),
               ),
               const Gap(12),
 

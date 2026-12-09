@@ -59,4 +59,7 @@ abstract final class StorageKey {
   
   /// Prompt for Private key 
   static const String promptPrivateKey = "promptPrivateKey";
+
+  /// User-created custom category names
+  static const String customCategories = "customCategories";
 }

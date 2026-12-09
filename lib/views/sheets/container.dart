@@ -171,11 +171,28 @@ class _ContainerSheetState extends State<ContainerSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    c.name,
-                    style: context.textTheme.titleMedium,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          c.name,
+                          style: context.textTheme.titleMedium,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (c.category.isNotEmpty) ...[
+                        const Gap(8),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          label: Text(
+                            c.category,
+                            style: context.textTheme.labelSmall,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   if (hasUrl)
                     InkWell(

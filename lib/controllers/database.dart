@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:memoir/controllers/encryptor.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart';
 import 'package:memoir/services/user_preferences.dart';
 import 'package:path/path.dart';
@@ -37,6 +38,8 @@ import 'package:sqflite/sqflite.dart';
 /// `*favicon_url` => `Text` (plaintext, default '')
 ///
 /// `*linked_sites` => `Text` (plaintext JSON list, default '[]')
+///
+/// `*category` => `Text` (plaintext, default '')
 abstract final class SQLite {
   /// Database Name
   static const String _databaseName = "vault";
@@ -45,7 +48,7 @@ abstract final class SQLite {
   static const String _tableName = "containers";
 
   /// Current database schema version
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 5;
 
   /// Database Object for SQLite
   static late final Database _database;
@@ -53,9 +56,9 @@ abstract final class SQLite {
   /// Whether [initDatabase] has already completed in this isolate
   static bool _initialized = false;
 
-  /// Creates the necessary Tables in the Database (v4 schema — new installs)
-  static void _onCreate(Database database, int _) {
-    database.execute(
+  /// Creates the necessary Tables in the Database (v5 schema — new installs)
+  static Future<void> _onCreate(Database database, int _) async {
+    await database.execute(
       """
       CREATE TABLE $_tableName(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +70,8 @@ abstract final class SQLite {
         url TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         favicon_url TEXT NOT NULL DEFAULT '',
-        linked_sites TEXT NOT NULL DEFAULT '[]'
+        linked_sites TEXT NOT NULL DEFAULT '[]',
+        category TEXT NOT NULL DEFAULT ''
       )
       """,
     );
@@ -78,6 +82,7 @@ abstract final class SQLite {
   /// - v2: adds `username`, `url`, `notes`, and `favicon_url` columns
   /// - v3: adds `linked_sites` column (JSON list of domains/package names)
   /// - v4: adds `email` and `phone` columns (encrypted, default '')
+  /// - v5: adds `category` column (plaintext, default '')
   static Future<void> _onUpgrade(
     Database database,
     int oldVersion,
@@ -102,6 +107,10 @@ abstract final class SQLite {
           .execute("ALTER TABLE $_tableName ADD COLUMN email TEXT NOT NULL DEFAULT ''");
       await database
           .execute("ALTER TABLE $_tableName ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
+    }
+    if (oldVersion < 5) {
+      await database
+          .execute("ALTER TABLE $_tableName ADD COLUMN category TEXT NOT NULL DEFAULT ''");
     }
   }
 
@@ -205,6 +214,7 @@ abstract final class SQLite {
           : '',
       faviconUrl: (container['favicon_url'] as String?) ?? '',
       linkedSites: _parseLinkedSites(container['linked_sites']),
+      category: (container['category'] as String?) ?? '',
     );
   }
 
@@ -363,6 +373,7 @@ abstract final class SQLite {
     String notes = '',
     String faviconUrl = '',
     List<String> linkedSites = const [],
+    String category = '',
   }) async {
     final String encUsername =
         username.isNotEmpty ? await Encryptor.encryptPassword(username) : '';
@@ -373,9 +384,10 @@ abstract final class SQLite {
     final String encPassword = await Encryptor.encryptPassword(password);
     final String encNotes =
         notes.isNotEmpty ? await Encryptor.encryptPassword(notes) : '';
+    final String normalizedCategory = ContainerCategories.normalize(category);
 
     final int lastRowID = await _database.rawInsert(
-      "INSERT INTO $_tableName(name, username, email, phone, password, url, notes, favicon_url, linked_sites) VALUES(?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO $_tableName(name, username, email, phone, password, url, notes, favicon_url, linked_sites, category) VALUES(?,?,?,?,?,?,?,?,?,?)",
       [
         name,
         encUsername,
@@ -386,6 +398,7 @@ abstract final class SQLite {
         encNotes,
         faviconUrl,
         jsonEncode(_normalizeLinkedSites(linkedSites)),
+        normalizedCategory,
       ],
     );
 
@@ -400,6 +413,7 @@ abstract final class SQLite {
         notes: notes,
         faviconUrl: faviconUrl,
         linkedSites: linkedSites,
+        category: normalizedCategory,
       );
     }
   }
@@ -636,7 +650,7 @@ abstract final class SQLite {
         : '';
 
     final int changes = await _database.rawUpdate(
-      "UPDATE $_tableName SET name = ?, username = ?, email = ?, phone = ?, password = ?, url = ?, notes = ?, favicon_url = ?, linked_sites = ? WHERE id = ?",
+      "UPDATE $_tableName SET name = ?, username = ?, email = ?, phone = ?, password = ?, url = ?, notes = ?, favicon_url = ?, linked_sites = ?, category = ? WHERE id = ?",
       [
         container.name,
         encUsername,
@@ -647,6 +661,7 @@ abstract final class SQLite {
         encNotes,
         container.faviconUrl,
         jsonEncode(_normalizeLinkedSites(container.linkedSites)),
+        ContainerCategories.normalize(container.category),
         container.id,
       ],
     );

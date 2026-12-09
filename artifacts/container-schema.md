@@ -1,6 +1,6 @@
 # Container Schema
 
-This document defines the `Container` credential model, its SQLite storage schema (`vault` / `containers`, version 4), encryption-at-rest rules, backup JSON format, and autofill domain-matching behavior.
+This document defines the `Container` credential model, its SQLite storage schema (`vault` / `containers`, version 5), encryption-at-rest rules, backup JSON format, and autofill domain-matching behavior.
 
 Source of truth:
 - Model: `lib/models/container.dart`
@@ -10,7 +10,7 @@ Source of truth:
 
 ---
 
-## SQLite Table (`containers`, Schema v4)
+## SQLite Table (`containers`, Schema v5)
 
 | Column | SQLite Type | Constraints / Default | Storage Format | Purpose |
 |---|---|---|---|---|
@@ -24,11 +24,12 @@ Source of truth:
 | `notes` | `TEXT` | `NOT NULL DEFAULT ''` | **Encrypted** (when non-empty) | Free-form notes (recovery codes, etc.) |
 | `favicon_url` | `TEXT` | `NOT NULL DEFAULT ''` | Plaintext | Favicon URL derived from `url` |
 | `linked_sites` | `TEXT` | `NOT NULL DEFAULT '[]'` | Plaintext JSON array | Websites/package names where this account is used to sign in |
+| `category` | `TEXT` | `NOT NULL DEFAULT ''` | Plaintext | Optional category label (`''` = uncategorized) |
 
 ### Encryption-at-Rest Details
-- **Key derivation:** Master password -> Argon2id (`parallelism: 4`, `memory: 32 MiB`, `iterations: 3`, `hashLength: 32`) -> 256-bit AES key stored in `EncryptedSharedPreferences`.
-- **Field encryption (`Encryptor.encryptPassword`):** AES-CBC with a fresh 16-byte secure-random IV per write. Stored as `base64(iv + ciphertext)`.
-- **Plaintext index columns:** `url` and `linked_sites` are stored in plaintext so `SQLite.findMatchingContainers` can filter matching rows by domain/package name before decrypting only the matched credentials.
+- **Key derivation:** Master password -> Argon2id (`parallelism: 4`, `memory: 32 MiB`, `iterations: 3`, `hashLength: 32`, random 16-byte `vaultSalt`) -> 256-bit AES key stored in `EncryptedSharedPreferences`.
+- **Field encryption (`Encryptor.encryptPassword`):** Authenticated AES-256-GCM with a fresh 12-byte random nonce and 16-byte MAC tag per write (`'v2:' + base64(nonce + ciphertext + mac)`), with read fallback for legacy `AES-CBC` rows.
+- **Plaintext index columns:** `url`, `linked_sites`, and `category` are stored in plaintext so `SQLite.findMatchingContainers` and vault category filters operate without decrypting unrelated rows.
 
 ---
 
@@ -38,6 +39,7 @@ Source of truth:
 - **v2 (`oldVersion < 2`):** Added `username`, `url`, `notes`, and `favicon_url` (`TEXT NOT NULL DEFAULT ''`).
 - **v3 (`oldVersion < 3`):** Added `linked_sites` (`TEXT NOT NULL DEFAULT '[]'`).
 - **v4 (`oldVersion < 4`):** Added `email` and `phone` (`TEXT NOT NULL DEFAULT ''`).
+- **v5 (`oldVersion < 5`):** Added `category` (`TEXT NOT NULL DEFAULT ''`).
 
 ---
 
@@ -54,12 +56,13 @@ Source of truth:
 - `String notes` (default `''`)
 - `String faviconUrl` (default `''`)
 - `List<String> linkedSites` (unmodifiable, default `const []`)
+- `String category` (default `''`)
 
 ---
 
 ## Backup JSON Format (`toJson()`)
 
-Exported backups serialize a JSON array of decrypted `Container` objects (excluding `id`), then wrap the JSON payload with AES-CBC + RSA public-key encryption in a `.bin` file:
+Exported backups serialize a JSON array of decrypted `Container` objects (excluding `id`), then wrap the JSON payload with encryption in a `.bin` file:
 
 ```json
 {
@@ -71,11 +74,12 @@ Exported backups serialize a JSON array of decrypted `Container` objects (exclud
   "url": "google.com",
   "notes": "",
   "favicon_url": "https://www.google.com/s2/favicons?domain=google.com&sz=64",
-  "linked_sites": ["figma.com", "com.spotify.music"]
+  "linked_sites": ["figma.com", "com.spotify.music"],
+  "category": "Email"
 }
 ```
 
-Restore (`backup_restore.dart`) defaults missing optional fields (`username`, `email`, `phone`, `url`, `notes`, `favicon_url`, `linked_sites`) so older v1/v2/v3 backups import cleanly into v4.
+Restore (`backup_restore.dart`) defaults missing optional fields (`username`, `email`, `phone`, `url`, `notes`, `favicon_url`, `linked_sites`) and auto-suggests `category` via `ContainerCategories.suggest` when importing older v1–v4 backups that lack a `category` key.
 
 ---
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:memoir/models/category.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/views/screens/vault/widgets/containers_list.dart';
 
@@ -33,7 +34,10 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
   /// To remove focus for [SearchBar] when tapped outside
   final FocusNode _searchFocusNode = FocusNode();
 
-  /// List of Containers that match with the search query
+  /// Currently selected category filter (`null` = All, `''` = Uncategorized)
+  String? _selectedCategory;
+
+  /// List of Containers that match with the search query and category filter
   ///
   /// Initialized in [initState]
   late List<my.Container> filteredContainers;
@@ -42,8 +46,8 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
   void initState() {
     super.initState();
 
-    filteredContainers = widget.containers;
-    
+    filteredContainers = _applyFilters();
+
     _searchCtrl.addListener(_searchQueryListener);
   }
 
@@ -51,11 +55,14 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
   void didUpdateWidget(covariant ContainersBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (_searchCtrl.text.isEmpty) {
-      filteredContainers = widget.containers;
-    } else {
-      filteredContainers = _filterContainers(_searchCtrl.text);
+    if (_selectedCategory != null) {
+      final bool stillHasCategory = widget.containers.any(
+        (c) => c.category.toLowerCase() == _selectedCategory!.toLowerCase(),
+      );
+      if (!stillHasCategory) _selectedCategory = null;
     }
+
+    filteredContainers = _applyFilters();
   }
 
   @override
@@ -68,41 +75,67 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
     super.dispose();
   }
 
-  List<my.Container> _filterContainers(String rawQuery) {
-    final String query = rawQuery.toLowerCase();
+  /// Returns distinct category filter chips present in [widget.containers]
+  List<String> _presentCategoryFilters() {
+    final Set<String> seen = {};
+    final List<String> named = [];
+    bool hasUncategorized = false;
+
+    for (final my.Container c in widget.containers) {
+      if (c.category.isEmpty) {
+        hasUncategorized = true;
+      } else if (seen.add(c.category.toLowerCase())) {
+        named.add(c.category);
+      }
+    }
+
+    named.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (hasUncategorized && named.isNotEmpty) {
+      named.add('');
+    }
+    return named;
+  }
+
+  List<my.Container> _applyFilters() {
+    final String query = _searchCtrl.text.trim().toLowerCase();
     return widget.containers.where((container) {
+      if (_selectedCategory != null) {
+        if (container.category.toLowerCase() !=
+            _selectedCategory!.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (query.isEmpty) return true;
       return container.name.toLowerCase().contains(query) ||
           container.username.toLowerCase().contains(query) ||
           container.email.toLowerCase().contains(query) ||
           container.phone.toLowerCase().contains(query) ||
           container.url.toLowerCase().contains(query) ||
+          container.category.toLowerCase().contains(query) ||
           container.linkedSites.any((s) => s.toLowerCase().contains(query));
     }).toList();
   }
 
-  /// Filters Containers based on search query
-  ///
-  /// If the query is empty, then all the containers are added to list
+  /// Filters Containers based on search query and selected category
   void _searchQueryListener() {
     setState(() {
-      if (_searchCtrl.text.isEmpty) {
-        filteredContainers = widget.containers;
-      } else {
-        filteredContainers = _filterContainers(_searchCtrl.text);
-      }
+      filteredContainers = _applyFilters();
     });
   }
 
-  /// Clears the search query and adds all containers to list
+  /// Clears the search query and refreshes filtered containers
   void _clearSearch() {
     _searchCtrl.text = "";
     setState(() {
-      filteredContainers = widget.containers;
+      filteredContainers = _applyFilters();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final List<String> categoryFilters = _presentCategoryFilters();
+
     return Column(
       children: [
         Padding(
@@ -124,7 +157,42 @@ class _ContainersBuilderState extends State<ContainersBuilder> {
             ],
           ),
         ),
-        const Gap(10),
+        if (categoryFilters.isNotEmpty)
+          SizedBox(
+            height: 44,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              scrollDirection: Axis.horizontal,
+              children: [
+                ChoiceChip(
+                  label: const Text('All'),
+                  selected: _selectedCategory == null,
+                  onSelected: (_) => setState(() {
+                    _selectedCategory = null;
+                    filteredContainers = _applyFilters();
+                  }),
+                ),
+                const Gap(6),
+                for (final String category in categoryFilters) ...[
+                  ChoiceChip(
+                    label: Text(
+                      category.isEmpty
+                          ? ContainerCategories.uncategorizedLabel
+                          : category,
+                    ),
+                    selected: _selectedCategory?.toLowerCase() ==
+                        category.toLowerCase(),
+                    onSelected: (selected) => setState(() {
+                      _selectedCategory = selected ? category : null;
+                      filteredContainers = _applyFilters();
+                    }),
+                  ),
+                  const Gap(6),
+                ],
+              ],
+            ),
+          ),
+        const Gap(6),
         Expanded(
           child: ContainerList(
             containers: filteredContainers,

@@ -65,7 +65,7 @@ class ContainerList extends StatelessWidget {
 
   /// Returns the subtitle text for a container tile
   ///
-  /// Shows username or URL, plus linked-site count if present
+  /// Shows category, primary identifier (or URL), and linked-site count
   String? _subtitleText(my.Container container) {
     final String primary = container.username.isNotEmpty
         ? container.username
@@ -74,14 +74,13 @@ class ContainerList extends StatelessWidget {
             : (container.phone.isNotEmpty ? container.phone : container.url));
     final int linkedCount = container.linkedSites.length;
 
-    if (primary.isNotEmpty && linkedCount > 0) {
-      return '$primary • $linkedCount linked';
-    }
-    if (primary.isNotEmpty) return primary;
+    final List<String> parts = [];
+    if (container.category.isNotEmpty) parts.add(container.category);
+    if (primary.isNotEmpty) parts.add(primary);
     if (linkedCount > 0) {
-      return '$linkedCount linked ${linkedCount == 1 ? 'site' : 'sites'}';
+      parts.add('$linkedCount linked');
     }
-    return null;
+    return parts.isEmpty ? null : parts.join(' • ');
   }
 
   @override
