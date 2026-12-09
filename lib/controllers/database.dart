@@ -424,6 +424,7 @@ abstract final class SQLite {
   ///
   /// Here [id] is of a container whose name is to be ignored when checking for duplicate names
   static Future<bool> doesNameExists(String name, {int id = 0}) async {
+    if (!_initialized) return false;
     final List<Map<String, dynamic>> result = await _database.rawQuery(
       "SELECT COUNT(*) FROM $_tableName WHERE name = ? and id <> ?",
       [name, id],
@@ -483,6 +484,7 @@ abstract final class SQLite {
   /// Decrypts [username], [password], and [notes] on read.
   /// If [limit] is provided, restricts the SQLite query before decrypting.
   static Future<List<Container>> getContainers({int? limit}) async {
+    if (!_initialized) return <Container>[];
     final String limitClause = limit != null ? ' LIMIT $limit' : '';
     final List<Map<String, dynamic>> containers = await _database.rawQuery(
       "SELECT * FROM $_tableName ORDER BY name$limitClause",
@@ -498,7 +500,9 @@ abstract final class SQLite {
   /// Only matching rows are decrypted.
   static Future<({List<Container> direct, List<Container> linked})>
       findMatchingContainers(List<String> queries) async {
-    if (queries.isEmpty) return (direct: <Container>[], linked: <Container>[]);
+    if (!_initialized || queries.isEmpty) {
+      return (direct: <Container>[], linked: <Container>[]);
+    }
 
     final List<Map<String, dynamic>> indexRows = await _database.rawQuery(
       "SELECT id, url, linked_sites FROM $_tableName ORDER BY name",

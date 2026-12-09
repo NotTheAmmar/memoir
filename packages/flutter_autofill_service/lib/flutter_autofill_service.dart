@@ -28,26 +28,34 @@ class PwDataset {
 }
 
 class AutofillPreferences {
-  AutofillPreferences(
-      {required this.enableDebug,
-      this.enableSaving = true,
-      this.enableIMERequests = true});
+  AutofillPreferences({
+    required this.enableDebug,
+    this.enableSaving = true,
+    this.enableIMERequests = true,
+    this.blockedTargets = const [],
+  });
 
   factory AutofillPreferences.fromJson(Map<dynamic, dynamic> json) =>
       AutofillPreferences(
         enableDebug: json['enableDebug'] as bool,
         enableSaving: json['enableSaving'] as bool? ?? true,
         enableIMERequests: json['enableIMERequests'] as bool? ?? true,
+        blockedTargets: (json['blockedTargets'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   final bool enableDebug;
   final bool enableSaving;
   final bool enableIMERequests;
+  final List<String> blockedTargets;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'enableDebug': enableDebug,
         'enableSaving': enableSaving,
         'enableIMERequests': enableIMERequests,
+        'blockedTargets': blockedTargets,
       };
 }
 

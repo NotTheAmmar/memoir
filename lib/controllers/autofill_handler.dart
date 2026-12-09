@@ -20,18 +20,49 @@ abstract final class AutofillHandler {
 
   /// Initializes the autofill handler
   ///
-  /// Sets default autofill preferences with save enabled.
+  /// Sets default autofill preferences with save enabled and syncs blocked targets.
   /// Should be called once in [main] after app initialization.
   static void initialize() {
     _service.hasAutofillServicesSupport.then((supported) {
       if (!supported) return;
 
-      _service
-          .setPreferences(
-            AutofillPreferences(enableDebug: false, enableSaving: true),
-          )
-          .catchError((_) {/* ignore plugin logging errors */});
+      syncPreferences();
     });
+  }
+
+  /// Pushes current autofill preferences (including [UserPreferences.autofillBlockedTargets])
+  /// to the native Android AutofillService store.
+  static Future<void> syncPreferences() {
+    return _service
+        .setPreferences(
+          AutofillPreferences(
+            enableDebug: false,
+            enableSaving: true,
+            blockedTargets: UserPreferences.autofillBlockedTargets,
+          ),
+        )
+        .catchError((_) {/* ignore plugin logging errors */});
+  }
+
+  /// Adds [target] (domain or Android package name) to the autofill blocklist
+  /// and syncs with the native Android service.
+  static Future<void> blockTarget(String target) async {
+    UserPreferences.blockAutofillTarget(target);
+    await syncPreferences();
+  }
+
+  /// Removes [target] from the autofill blocklist and syncs with the native service.
+  static Future<void> unblockTarget(String target) async {
+    UserPreferences.unblockAutofillTarget(target);
+    await syncPreferences();
+  }
+
+  /// Returns `true` if any domain or package name in [metadata] is blocked.
+  static bool isMetadataBlocked(AutofillMetadata? metadata) {
+    if (metadata == null) return false;
+    return metadata.packageNames.any(UserPreferences.isAutofillTargetBlocked) ||
+        metadata.webDomains
+            .any((d) => UserPreferences.isAutofillTargetBlocked(d.domain));
   }
 
   /// Checks whether Memoir is currently set as the system autofill provider
@@ -74,7 +105,7 @@ abstract final class AutofillHandler {
   /// Matches containers by direct URL, linked sites, or package name,
   /// falling back to up to 10 containers if no match is found.
   static Future<bool> fillWithMetadata(AutofillMetadata metadata) async {
-    if (UserPreferences.aesKey.isEmpty) {
+    if (UserPreferences.aesKey.isEmpty || isMetadataBlocked(metadata)) {
       return _service.resultWithDatasets([]);
     }
 

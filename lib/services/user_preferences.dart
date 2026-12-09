@@ -281,4 +281,74 @@ abstract final class UserPreferences extends ChangeNotifier {
     customCategories = existing;
     return normalized;
   }
+
+  /// Normalized website domains / Android package names excluded from autofill
+  static List<String> get autofillBlockedTargets {
+    return _storage.getStringList(StorageKey.autofillBlockedTargets);
+  }
+
+  static set autofillBlockedTargets(List<String> value) {
+    _storage.setStringList(StorageKey.autofillBlockedTargets, value);
+  }
+
+  /// Normalizes a domain, URL, or Android package name for blocklist matching.
+  static String normalizeAutofillTarget(String raw) {
+    String value = raw.trim().toLowerCase();
+    if (value.isEmpty) return '';
+
+    value = value.replaceFirst(RegExp(r'^https?://'), '');
+    value = value.split(RegExp(r'[/?#]')).first;
+    if (!value.startsWith('[') && value.contains(':')) {
+      value = value.split(':').first;
+    }
+    if (value.startsWith('www.')) {
+      value = value.substring(4);
+    }
+    return value;
+  }
+
+  /// Adds [rawTarget] to [autofillBlockedTargets] if non-empty and not already present.
+  static bool blockAutofillTarget(String rawTarget) {
+    final String normalized = normalizeAutofillTarget(rawTarget);
+    if (normalized.isEmpty) return false;
+
+    final List<String> current = List<String>.of(autofillBlockedTargets);
+    if (current.any((t) => normalizeAutofillTarget(t) == normalized)) {
+      return false;
+    }
+    current.add(normalized);
+    autofillBlockedTargets = current;
+    return true;
+  }
+
+  /// Removes [rawTarget] from [autofillBlockedTargets].
+  static bool unblockAutofillTarget(String rawTarget) {
+    final String normalized = normalizeAutofillTarget(rawTarget);
+    if (normalized.isEmpty) return false;
+
+    final List<String> current = List<String>.of(autofillBlockedTargets);
+    final int before = current.length;
+    current.removeWhere((t) => normalizeAutofillTarget(t) == normalized);
+    if (current.length == before) return false;
+
+    autofillBlockedTargets = current;
+    return true;
+  }
+
+  /// Returns `true` if [rawTarget] matches any entry in [autofillBlockedTargets].
+  static bool isAutofillTargetBlocked(String rawTarget) {
+    final String query = normalizeAutofillTarget(rawTarget);
+    if (query.isEmpty) return false;
+
+    for (final String entry in autofillBlockedTargets) {
+      final String blocked = normalizeAutofillTarget(entry);
+      if (blocked.isEmpty) continue;
+      if (query == blocked ||
+          query.endsWith('.$blocked') ||
+          blocked.endsWith('.$query')) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

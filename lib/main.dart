@@ -66,6 +66,12 @@ Future<void> autofillEntryPoint() async {
       final bool isInteractive = await AutofillHandler.fillRequestedInteractive;
       final AutofillMetadata? metadata = await AutofillHandler.getMetadata();
 
+      if (AutofillHandler.isMetadataBlocked(metadata)) {
+        stateNotifier.value = const AutofillIdleState();
+        await AutofillHandler.cancelOrFinish();
+        return;
+      }
+
       if (isInteractive) {
         stateNotifier.value = AutofillPickState(
           requestId: ++requestCounter,
@@ -74,7 +80,8 @@ Future<void> autofillEntryPoint() async {
         return;
       }
 
-      if (metadata?.saveInfo != null) {
+      final String capturedPassword = metadata?.saveInfo?.password?.trim() ?? '';
+      if (metadata?.saveInfo != null && capturedPassword.isNotEmpty) {
         stateNotifier.value = AutofillSaveState(
           requestId: ++requestCounter,
           metadata: metadata!,

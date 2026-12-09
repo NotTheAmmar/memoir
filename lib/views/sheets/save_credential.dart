@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/controllers/database.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/models/category.dart';
@@ -184,6 +185,17 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
   /// Validates the `Password` form field
   String? _validatePassword(String? value) {
     return value == null || value.isEmpty ? "Required" : null;
+  }
+
+  /// Adds the current site/package to the autofill blocklist and dismisses
+  Future<void> _neverAskForTarget() async {
+    final String rawTarget = _urlCtrl.text.trim().isNotEmpty
+        ? _urlCtrl.text.trim()
+        : widget.initialUrl.trim();
+    if (rawTarget.isEmpty) return;
+
+    await AutofillHandler.blockTarget(rawTarget);
+    if (mounted) context.navigator.pop(false);
   }
 
   /// Saves or updates the credential in the vault and closes the sheet
@@ -400,6 +412,21 @@ class _SaveCredentialSheetState extends State<SaveCredentialSheet> {
                       _category = cat;
                       _categoryManuallySet = true;
                     }),
+                  ),
+                ],
+                if (previewUrl.isNotEmpty || widget.initialUrl.isNotEmpty) ...[
+                  const Gap(12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _neverAskForTarget,
+                      icon: const FaIcon(FontAwesomeIcons.ban, size: 14),
+                      label: Text(
+                        "Never ask for ${UserPreferences.normalizeAutofillTarget(previewUrl.isNotEmpty ? previewUrl : widget.initialUrl)}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ],
               ],

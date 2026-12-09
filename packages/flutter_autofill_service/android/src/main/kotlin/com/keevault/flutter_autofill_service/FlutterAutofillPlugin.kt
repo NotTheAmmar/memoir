@@ -499,7 +499,8 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     emailId = autoFillIdEmailMatched,
                     phoneId = autoFillIdPhoneMatched,
                     passwordId = autoFillIdPasswordMatched,
-                )
+                ),
+                allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
             )
 
             if (dataset == null && totalToReturn <= 0 && saveInfo == null) {
@@ -653,7 +654,8 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     emailId = autoFillIdEmailMatched,
                     phoneId = autoFillIdPhoneMatched,
                     passwordId = autoFillIdPasswordMatched,
-                )
+                ),
+                allowDelayedUserOnly = structure.hasSignInEmailOrUsernameField(),
             )
 
             if (dataset == null && totalToReturn <= 0 && saveInfo == null) {
@@ -741,6 +743,9 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                     }
 
                     val autoFillValue = pwDataset.valueForType(type)
+                    if (autoFillValue.isEmpty()) {
+                        return@allIds
+                    }
                     configureDataset(
                         pwDataset.label,
                         null,
@@ -785,6 +790,9 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                         }
 
                         val autoFillValue = pwDataset.valueForType(type)
+                        if (autoFillValue.isEmpty()) {
+                            return@allIds
+                        }
                         configureDatasetPreS(
                             pwDataset.label,
                             null,

@@ -4,6 +4,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
 import 'package:memoir/controllers/autofill_handler.dart';
 import 'package:memoir/extensions.dart';
+import 'package:memoir/services/installed_apps_cache.dart';
+import 'package:memoir/services/user_preferences.dart';
+import 'package:memoir/views/sheets/app_picker.dart';
+import 'package:memoir/views/widgets/app_icon_widget.dart';
+import 'package:memoir/views/widgets/favicon_widget.dart';
 
 /// Settings sub-page for configuring Android Autofill Service
 ///
@@ -46,6 +51,61 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   /// Opens Android system settings to enable Memoir as autofill provider
   void _enableAutofill() {
     AutofillHandler.requestSetAsAutofillService().then((_) => _loadStatus());
+  }
+
+  Future<void> _unblockTarget(String target) async {
+    await AutofillHandler.unblockTarget(target);
+    if (!mounted) return;
+    setState(() {});
+    context.messenger.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 2),
+      showCloseIcon: true,
+      content: Text("Re-enabled autofill for $target"),
+    ));
+  }
+
+  Future<void> _excludeApp() async {
+    final String? packageName = await showModalBottomSheet<String>(
+      elevation: 10,
+      isScrollControlled: true,
+      showDragHandle: true,
+      context: context,
+      builder: (_) => const AppPickerSheet(),
+    );
+    if (packageName == null || packageName.isEmpty || !mounted) return;
+    await AutofillHandler.blockTarget(packageName);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _excludeWebsite() async {
+    final TextEditingController ctrl = TextEditingController();
+    final String? domain = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exclude Website'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: 'e.g. example.com'),
+          onSubmitted: (val) => Navigator.of(dialogContext).pop(val),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(ctrl.text),
+            child: const Text('Exclude'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (domain == null || domain.trim().isEmpty || !mounted) return;
+    await AutofillHandler.blockTarget(domain);
+    if (mounted) setState(() {});
   }
 
   /// Returns a user-facing label for the current autofill status
@@ -125,6 +185,10 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                 ),
                 const Gap(24),
 
+                // ── Excluded Sites & Apps ────────────────────────
+                _buildBlockedTargetsSection(context),
+                const Gap(24),
+
                 // ── How It Works ─────────────────────────────────
                 Text(
                   "How Autofill Works",
@@ -170,6 +234,92 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                 const Gap(16),
               ],
             ),
+    );
+  }
+
+  Widget _buildBlockedTargetsSection(BuildContext context) {
+    final List<String> blockedTargets = UserPreferences.autofillBlockedTargets;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                "Excluded Sites & Apps",
+                style: context.textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: "Exclude App",
+              onPressed: _excludeApp,
+              icon: const FaIcon(FontAwesomeIcons.android, size: 16),
+            ),
+            IconButton(
+              tooltip: "Exclude Website",
+              onPressed: _excludeWebsite,
+              icon: const FaIcon(FontAwesomeIcons.globe, size: 16),
+            ),
+          ],
+        ),
+        Text(
+          "Memoir will not prompt to fill or save passwords on these sites and apps.",
+          style: context.textTheme.bodySmall?.copyWith(color: Colors.grey),
+        ),
+        const Gap(8),
+        if (blockedTargets.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: FaIcon(FontAwesomeIcons.shieldHalved, size: 18),
+              title: Text("No excluded sites or apps"),
+              subtitle: Text(
+                "Use \"Never ask\" on a save prompt or tap the icons above to exclude one.",
+              ),
+            ),
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                for (int i = 0; i < blockedTargets.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _BlockedTargetTile(
+                    target: blockedTargets[i],
+                    onRemove: () => _unblockTarget(blockedTargets[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _BlockedTargetTile extends StatelessWidget {
+  final String target;
+  final VoidCallback onRemove;
+
+  const _BlockedTargetTile({required this.target, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isPackage = InstalledAppsCache.looksLikePackageName(target);
+    return ListTile(
+      leading: isPackage
+          ? AppIconWidget(packageName: target, size: 24)
+          : FaviconWidget(
+              faviconUrl: FaviconWidget.faviconUrlFromDomain(target),
+              size: 24,
+            ),
+      title: isPackage ? AppPillLabel(packageName: target) : Text(target),
+      subtitle: isPackage ? Text(target, style: context.textTheme.bodySmall) : null,
+      trailing: IconButton(
+        tooltip: "Allow autofill again",
+        onPressed: onRemove,
+        icon: const FaIcon(FontAwesomeIcons.trashCan, size: 16),
+      ),
     );
   }
 }

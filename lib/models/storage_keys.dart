@@ -62,4 +62,7 @@ abstract final class StorageKey {
 
   /// User-created custom category names
   static const String customCategories = "customCategories";
+
+  /// Normalized website domains / Android package names excluded from autofill prompts
+  static const String autofillBlockedTargets = "autofillBlockedTargets";
 }

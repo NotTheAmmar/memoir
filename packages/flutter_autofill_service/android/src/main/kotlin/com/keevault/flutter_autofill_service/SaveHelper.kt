@@ -19,7 +19,16 @@ object SaveHelper {
         clientState: Bundle,
         guessed: SaveFieldIds,
         matched: SaveFieldIds = SaveFieldIds(),
+        allowDelayedUserOnly: Boolean = false,
     ): SaveInfo? {
+        if (guessed.passwordId == null &&
+            matched.passwordId == null &&
+            clientState.getParcelable<AutofillId>("passwordId") == null &&
+            !allowDelayedUserOnly
+        ) {
+            return null
+        }
+
         if (guessed.passwordId == null &&
             guessed.usernameId == null &&
             guessed.emailId == null &&
@@ -65,7 +74,7 @@ object SaveHelper {
             }
             builder = SaveInfo.Builder(saveType, arrayOf(primaryUserId, passwordId))
                 .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
-        } else if (primaryUserId != null) {
+        } else if (primaryUserId != null && allowDelayedUserOnly) {
             val saveType = if (usernameId == null && emailId != null) {
                 SaveInfo.SAVE_DATA_TYPE_EMAIL_ADDRESS
             } else {
@@ -73,9 +82,11 @@ object SaveHelper {
             }
             builder = SaveInfo.Builder(saveType, arrayOf(primaryUserId))
                 .setFlags(SaveInfo.FLAG_DELAY_SAVE)
-        } else {
-            builder = SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_PASSWORD, arrayOf(passwordId!!))
+        } else if (passwordId != null) {
+            builder = SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_PASSWORD, arrayOf(passwordId))
                 .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+        } else {
+            return null
         }
 
         if (optionalIds.isNotEmpty()) {
