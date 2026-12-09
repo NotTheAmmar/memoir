@@ -108,7 +108,13 @@ class _AutofillOverlayScreenState extends State<_AutofillOverlayScreen> {
           isScrollControlled: true,
           isDismissible: true,
           enableDrag: true,
-          builder: (_) => PickCredentialSheet(currentSite: currentSite),
+          builder:
+              (_) => PickCredentialSheet(
+                currentSite: currentSite,
+                isPasswordFieldFocused:
+                    metadata?.isPasswordFieldFocused ?? false,
+                formKind: metadata?.formKind ?? AutofillFormKind.unknown,
+              ),
         ).then((dataset) async {
           if (dataset != null) {
             await AutofillHandler.fillSingleDataset(dataset);

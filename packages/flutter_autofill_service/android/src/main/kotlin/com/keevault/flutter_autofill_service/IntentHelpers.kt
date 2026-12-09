@@ -8,7 +8,15 @@ import android.content.IntentSender
 import android.os.Build
 
 object IntentHelpers {
-    fun getStartIntent(activityName: String, packageNames: Set<String>, webDomains: Set<WebDomain>, context: Context, autofillMode: String, saveInfo: SaveInfoMetadata?): Intent {
+    fun getStartIntent(
+        activityName: String,
+        packageNames: Set<String>,
+        webDomains: Set<WebDomain>,
+        context: Context,
+        autofillMode: String,
+        saveInfo: SaveInfoMetadata?,
+        formContext: FormContext? = null,
+    ): Intent {
         val startIntent = Intent()
         startIntent.setClassName(context, activityName)
         startIntent.putExtra("autofill_mode", autofillMode)
@@ -17,7 +25,14 @@ object IntentHelpers {
         // https://stackoverflow.com/a/39478479/109219
         startIntent.putExtra(
                 AutofillMetadata.EXTRA_NAME,
-                AutofillMetadata(packageNames, webDomains, saveInfo).toJsonString()
+                AutofillMetadata(
+                    packageNames = packageNames,
+                    webDomains = webDomains,
+                    saveInfo = saveInfo,
+                    focusedField = formContext?.focusedField,
+                    isPasswordFieldFocused = formContext?.isPasswordFieldFocused,
+                    formKind = formContext?.formKind?.name,
+                ).toJsonString()
         )
 
         // Make the intent explicit to allow mutability

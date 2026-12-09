@@ -106,17 +106,7 @@ object SaveHelper {
      * so a single input isn't duplicated across username/email/phone slots.
      */
     fun guessAutofillIdsForSave(parser: AssistStructureParser): SaveFieldIds {
-        val claimedIds = mutableSetOf<AutofillId>()
-        val bestTypeById = linkedMapOf<AutofillId, AutofillInputType>()
-
-        parser.fieldIds.flatMap { entry ->
-            entry.value.map { entry.key to it }
-        }.sortedByDescending { it.second.heuristic.weight }
-            .forEach { (type, field) ->
-                if (claimedIds.add(field.autofillId)) {
-                    bestTypeById[field.autofillId] = type
-                }
-            }
+        val bestTypeById = parser.bestFieldTypesByAutofillId()
 
         fun pickFirst(vararg types: AutofillInputType): AutofillId? {
             for (targetType in types) {

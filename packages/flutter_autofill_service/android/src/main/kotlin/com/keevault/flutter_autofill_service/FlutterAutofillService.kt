@@ -396,7 +396,10 @@ class FlutterAutofillService : AutofillService() {
 data class AutofillMetadata(
         val packageNames: Set<String>,
         val webDomains: Set<WebDomain>,
-        val saveInfo: SaveInfoMetadata?
+        val saveInfo: SaveInfoMetadata?,
+        val focusedField: String? = null,
+        val isPasswordFieldFocused: Boolean? = null,
+        val formKind: String? = null,
 ) {
     companion object {
         const val EXTRA_NAME = "AutofillMetadata"

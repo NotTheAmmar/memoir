@@ -86,14 +86,92 @@ void main() {
         expect(legacyDecoded.blockedTargets, isEmpty);
       },
     );
+
+    test(
+      'AutofillMetadata parses focused password and formKind with safe defaults',
+      () {
+        final AutofillMetadata signupMeta = AutofillMetadata.fromJson({
+          'packageNames': ['com.android.chrome'],
+          'webDomains': [
+            {'scheme': 'https', 'domain': 'example.com'},
+          ],
+          'focusedField': 'NewPassword',
+          'isPasswordFieldFocused': true,
+          'formKind': 'signup',
+        });
+        expect(signupMeta.focusedField, 'NewPassword');
+        expect(signupMeta.isPasswordFieldFocused, isTrue);
+        expect(signupMeta.formKind, AutofillFormKind.signup);
+
+        final AutofillMetadata legacyMeta = AutofillMetadata.fromJson({
+          'packageNames': ['com.example.app'],
+        });
+        expect(legacyMeta.focusedField, isNull);
+        expect(legacyMeta.isPasswordFieldFocused, isFalse);
+        expect(legacyMeta.formKind, AutofillFormKind.unknown);
+      },
+    );
   });
 
   group('PickCredentialSheet password generation', () {
-    testWidgets('generates and returns a password-only PwDataset', (
+    testWidgets(
+      'shows generator on password-focused signup and returns password-only PwDataset',
+      (tester) async {
+        UserPreferences.aesKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+        PwDataset? result;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => ElevatedButton(
+                      onPressed: () async {
+                        result = await showModalBottomSheet<PwDataset>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder:
+                              (_) => const PickCredentialSheet(
+                                currentSite: 'example.com',
+                                isPasswordFieldFocused: true,
+                                formKind: AutofillFormKind.signup,
+                              ),
+                        );
+                      },
+                      child: const Text('Open Picker'),
+                    ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Picker'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text('Generate & Fill Password'), findsOneWidget);
+        await tester.tap(find.text('Generate & Fill Password'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.text('Generated Password'), findsOneWidget);
+        expect(find.text('Fill Password'), findsOneWidget);
+
+        await tester.tap(find.text('Fill Password'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(result, isNotNull);
+        expect(result!.username, isEmpty);
+        expect(result!.password, isNotEmpty);
+      },
+    );
+
+    testWidgets('hides password generator when non-password field is focused', (
       tester,
     ) async {
       UserPreferences.aesKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
-      PwDataset? result;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -103,12 +181,14 @@ void main() {
               builder:
                   (context) => ElevatedButton(
                     onPressed: () async {
-                      result = await showModalBottomSheet<PwDataset>(
+                      await showModalBottomSheet<PwDataset>(
                         context: context,
                         isScrollControlled: true,
                         builder:
                             (_) => const PickCredentialSheet(
                               currentSite: 'example.com',
+                              isPasswordFieldFocused: false,
+                              formKind: AutofillFormKind.signup,
                             ),
                       );
                     },
@@ -123,22 +203,55 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Generate & Fill Password'), findsOneWidget);
-      await tester.tap(find.text('Generate & Fill Password'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-
-      expect(find.text('Generated Password'), findsOneWidget);
-      expect(find.text('Fill Password'), findsOneWidget);
-
-      await tester.tap(find.text('Fill Password'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-
-      expect(result, isNotNull);
-      expect(result!.username, isEmpty);
-      expect(result!.password, isNotEmpty);
+      expect(find.text('Generate & Fill Password'), findsNothing);
+      expect(find.text('New account? Generate password'), findsNothing);
     });
+
+    testWidgets(
+      'defers generator to subtle footer link on login password fields',
+      (tester) async {
+        UserPreferences.aesKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: darkTheme,
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => ElevatedButton(
+                      onPressed: () async {
+                        await showModalBottomSheet<PwDataset>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder:
+                              (_) => const PickCredentialSheet(
+                                currentSite: 'example.com',
+                                isPasswordFieldFocused: true,
+                                formKind: AutofillFormKind.login,
+                              ),
+                        );
+                      },
+                      child: const Text('Open Picker'),
+                    ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Picker'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text('Generate & Fill Password'), findsNothing);
+        expect(find.text('New account? Generate password'), findsOneWidget);
+
+        await tester.tap(find.text('New account? Generate password'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.text('Generated Password'), findsOneWidget);
+      },
+    );
   });
 
   group('SaveCredentialSheet blocklist action', () {

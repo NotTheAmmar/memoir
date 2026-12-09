@@ -13,6 +13,20 @@ private val logger = KotlinLogging.logger {}
 @JsonClass(generateAdapter = true)
 data class WebDomain(val scheme: String?, val domain: String)
 
+enum class AutofillFormKind {
+    signup,
+    login,
+    unknown,
+}
+
+data class FormContext(
+    val focusedField: String?,
+    val hasPasswordField: Boolean,
+    val isPasswordFieldFocused: Boolean,
+    val passwordFieldCount: Int,
+    val formKind: AutofillFormKind,
+)
+
 class AssistStructureParser(structure: AssistStructure) {
 
     val autoFillIds = mutableListOf<AutofillId>()
@@ -20,6 +34,9 @@ class AssistStructureParser(structure: AssistStructure) {
 
     var packageNames = HashSet<String>()
     var webDomains = HashSet<WebDomain>()
+    private val windowTitles = mutableListOf<String>()
+    private val activityClassName: String? = structure.activityComponent?.className
+    private var extractedBrowserUrl: String? = null
 
     val fieldIds =
             mutableMapOf<AutofillInputType, MutableList<MatchedField>>()
@@ -131,6 +148,9 @@ class AssistStructureParser(structure: AssistStructure) {
             packageNames.removeIf() {p -> p.startsWith("PopupWindow:")}
         }
         val isTrustedBrowser = packageNames.any { it in trustedCompatBrowsers + trustedNativeBrowsers }
+        if (isTrustedBrowser) {
+            extractedBrowserUrl = extractBrowserUrlString()
+        }
         if (webDomains.isNotEmpty() && !isTrustedBrowser) {
             webDomains.clear()
         }
@@ -139,7 +159,7 @@ class AssistStructureParser(structure: AssistStructure) {
         }
     }
 
-    private fun extractBrowserUrlBarDomain(): WebDomain? {
+    private fun extractBrowserUrlString(): String? {
         val urlIdHints = listOf("url", "address", "omnibox", "location")
         val domainPattern = Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$")
         for (node in allNodes) {
@@ -150,19 +170,22 @@ class AssistStructureParser(structure: AssistStructure) {
             val raw = node.text?.toString()?.trim() ?: continue
             if (raw.isEmpty() || raw.length > 200 || raw.contains(' ') || raw.contains('@')) continue
 
-            val candidate = if (raw.startsWith("http://") || raw.startsWith("https://")) {
-                raw
-            } else if (domainPattern.matches(raw)) {
-                "https://$raw"
-            } else {
-                continue
+            if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                return raw
             }
+            if (domainPattern.matches(raw)) {
+                return "https://$raw"
+            }
+        }
+        return null
+    }
 
-            val parsed = android.net.Uri.parse(candidate)
-            val host = parsed.host?.trim()?.lowercase()
-            if (!host.isNullOrEmpty() && host.contains('.')) {
-                return WebDomain(parsed.scheme ?: "https", host)
-            }
+    private fun extractBrowserUrlBarDomain(): WebDomain? {
+        val candidate = extractedBrowserUrl ?: return null
+        val parsed = android.net.Uri.parse(candidate)
+        val host = parsed.host?.trim()?.lowercase()
+        if (!host.isNullOrEmpty() && host.contains('.')) {
+            return WebDomain(parsed.scheme ?: "https", host)
         }
         return null
     }
@@ -176,6 +199,9 @@ class AssistStructureParser(structure: AssistStructure) {
         logger.debug { "Traversing windowNodes $windowNodes" }
         windowNodes.forEach { windowNode: AssistStructure.WindowNode ->
             logger.debug { "windowNode title ${windowNode.title}" }
+            windowNode.title?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                windowTitles.add(it)
+            }
             val titlePackage = extractPackageFromTitle(windowNode)
             logger.debug { "title package ID: $titlePackage" }
             titlePackage?.let { packageNames.add(it) }
@@ -277,7 +303,9 @@ class AssistStructureParser(structure: AssistStructure) {
                 )
             }
         }
-        if (viewNode.isFocused) focusedAutofillId = viewNode.autofillId
+        if (viewNode.isFocused && viewNode.autofillId != null) {
+            focusedAutofillId = viewNode.autofillId
+        }
 
         val children: List<ViewNode> =
                 viewNode.run {
@@ -317,6 +345,298 @@ class AssistStructureParser(structure: AssistStructure) {
 
     fun findNodeByAutofillId(id: AutofillId?): ViewNode? {
         return allNodes.firstOrNull { it.autofillId == id }
+    }
+
+    /**
+     * Maps each detected [AutofillId] to its highest-weighted [AutofillInputType]
+     * so overlapping heuristics resolve consistently across fill, save, and UI gating.
+     */
+    fun bestFieldTypesByAutofillId(): Map<AutofillId, AutofillInputType> {
+        val bestTypeById = linkedMapOf<AutofillId, AutofillInputType>()
+        fieldIds.flatMap { entry ->
+            entry.value.map { entry.key to it }
+        }.sortedByDescending { it.second.heuristic.weight }
+            .forEach { (type, field) ->
+                bestTypeById.putIfAbsent(field.autofillId, type)
+            }
+        return bestTypeById
+    }
+
+    /**
+     * Summarizes the active screen's focused field type and registration vs. sign-in intent
+     * so interactive credential picking only offers password generation where appropriate.
+     */
+    fun detectFormContext(): FormContext {
+        val bestTypes = bestFieldTypesByAutofillId()
+        val passwordIds = bestTypes.filterValues {
+            it == AutofillInputType.Password || it == AutofillInputType.NewPassword
+        }.keys
+
+        val hasPasswordField = passwordIds.isNotEmpty()
+        val focusedType = focusedAutofillId?.let { bestTypes[it] }
+        val isPasswordFocused = when {
+            focusedType != null ->
+                focusedType == AutofillInputType.Password ||
+                    focusedType == AutofillInputType.NewPassword
+            hasPasswordField && bestTypes.values.all {
+                it == AutofillInputType.Password || it == AutofillInputType.NewPassword
+            } -> true
+            else -> false
+        }
+
+        val focusedFieldName = when {
+            focusedType != null -> focusedType.name
+            isPasswordFocused -> AutofillInputType.Password.name
+            else -> null
+        }
+
+        val formKind = classifyFormKind(bestTypes, passwordIds)
+
+        return FormContext(
+            focusedField = focusedFieldName,
+            hasPasswordField = hasPasswordField,
+            isPasswordFieldFocused = isPasswordFocused,
+            passwordFieldCount = passwordIds.size,
+            formKind = formKind,
+        )
+    }
+
+    private fun classifyFormKind(
+        bestTypes: Map<AutofillId, AutofillInputType>,
+        passwordIds: Set<AutofillId>,
+    ): AutofillFormKind {
+        if (passwordIds.isEmpty()) return AutofillFormKind.unknown
+
+        val focusedNode = findNodeByAutofillId(focusedAutofillId)
+        if (focusedNode != null && hasExplicitCurrentPasswordCue(focusedNode)) {
+            return AutofillFormKind.login
+        }
+
+        val passwordNodes = passwordIds.mapNotNull { findNodeByAutofillId(it) }
+        val hasNewPasswordHint = passwordNodes.any { hasExplicitNewPasswordCue(it) }
+        val hasConfirmCue = passwordNodes.any { hasConfirmPasswordCue(it) }
+        val hasCurrentPasswordHint = passwordNodes.any { hasExplicitCurrentPasswordCue(it) }
+
+        if (hasNewPasswordHint || passwordIds.size >= 2 || hasConfirmCue) {
+            return AutofillFormKind.signup
+        }
+
+        var signupScore = 0
+        var loginScore = 0
+
+        if (hasCurrentPasswordHint) {
+            loginScore += 4
+        }
+
+        if (hasSignupProfileField(bestTypes)) {
+            signupScore += 3
+        }
+
+        val urlAndClassSignals = listOfNotNull(extractedBrowserUrl, activityClassName) + windowTitles
+        for (source in urlAndClassSignals) {
+            val lower = source.lowercase()
+            if (signupPathKeywords.any { lower.contains(it) }) signupScore += 3
+            if (loginPathKeywords.any { lower.contains(it) }) loginScore += 3
+        }
+
+        val (uiSignupScore, uiLoginScore) = scorePageTextCues()
+        signupScore += uiSignupScore
+        loginScore += uiLoginScore
+
+        return when {
+            signupScore >= 3 && signupScore > loginScore -> AutofillFormKind.signup
+            loginScore >= 3 && loginScore > signupScore -> AutofillFormKind.login
+            else -> AutofillFormKind.unknown
+        }
+    }
+
+    private fun ViewNode.htmlAttrValues(vararg attrNames: String): List<String> {
+        val attrs = htmlInfo?.attributes ?: return emptyList()
+        val targetNames = attrNames.map { it.lowercase() }.toSet()
+        return attrs.mapNotNull { pair ->
+            val name = pair.first?.lowercase()
+            val value = pair.second?.lowercase()?.trim()
+            if (name != null && value != null && name in targetNames) value else null
+        }
+    }
+
+    private fun ViewNode.nodeDescriptorStrings(): List<String> {
+        val parts = mutableListOf<String>()
+        idEntry?.lowercase()?.let { parts.add(it) }
+        hint?.lowercase()?.let { parts.add(it) }
+        contentDescription?.toString()?.lowercase()?.let { parts.add(it) }
+        parts.addAll(htmlAttrValues("name", "id", "placeholder", "aria-label"))
+        return parts
+    }
+
+    private fun hasExplicitNewPasswordCue(node: ViewNode): Boolean {
+        if (node.autofillHints?.any {
+                it.equals("newPassword", ignoreCase = true) ||
+                    it.equals("newUsername", ignoreCase = true)
+            } == true
+        ) {
+            return true
+        }
+        val hints = node.htmlAttrValues(
+            "autocomplete",
+            "ua-autofill-hints",
+            "computed-autofill-hints",
+            "crowdsourcing-autofill-hints",
+        )
+        return hints.any { it.contains("new-password") || it.contains("newpassword") }
+    }
+
+    private fun hasExplicitCurrentPasswordCue(node: ViewNode): Boolean {
+        val hints = node.htmlAttrValues(
+            "autocomplete",
+            "ua-autofill-hints",
+            "computed-autofill-hints",
+            "crowdsourcing-autofill-hints",
+        )
+        if (hints.any { it.contains("current-password") || it.contains("current_password") }) {
+            return true
+        }
+        val descriptors = node.nodeDescriptorStrings()
+        return descriptors.any {
+            it.contains("current_pass") ||
+                it.contains("current-pass") ||
+                it.contains("current pass") ||
+                it.contains("old_pass") ||
+                it.contains("old-pass") ||
+                it.contains("old pass")
+        }
+    }
+
+    private fun hasConfirmPasswordCue(node: ViewNode): Boolean {
+        val keywords = listOf(
+            "confirm",
+            "retype",
+            "repeat",
+            "re-enter",
+            "reenter",
+            "verify_pass",
+            "verify-pass",
+            "pass2",
+            "password2",
+            "new_pass",
+            "new-pass",
+            "newpass",
+            "create_pass",
+            "create-pass",
+        )
+        return node.nodeDescriptorStrings().any { desc ->
+            keywords.any { kw -> desc.contains(kw) }
+        }
+    }
+
+    private fun hasSignupProfileField(bestTypes: Map<AutofillId, AutofillInputType>): Boolean {
+        val profileKeywords = listOf(
+            "given-name",
+            "family-name",
+            "first_name",
+            "first-name",
+            "firstname",
+            "first name",
+            "last_name",
+            "last-name",
+            "lastname",
+            "last name",
+            "full_name",
+            "full-name",
+            "fullname",
+            "full name",
+            "bday",
+            "birthday",
+            "date of birth",
+        )
+        return allNodes.any { node ->
+            node.autofillType == View.AUTOFILL_TYPE_TEXT &&
+                (node.autofillId == null || !bestTypes.containsKey(node.autofillId)) &&
+                (node.autofillHints?.any { hint ->
+                    profileKeywords.any { hint.lowercase().contains(it) }
+                } == true ||
+                    node.htmlAttrValues("autocomplete", "name", "id", "placeholder").any { v ->
+                        profileKeywords.any { v.contains(it) }
+                    } ||
+                    node.hint?.lowercase()?.let { h ->
+                        profileKeywords.any { h.contains(it) }
+                    } == true)
+        }
+    }
+
+    private fun scorePageTextCues(): Pair<Int, Int> {
+        val accountSwitchLinks = listOf(
+            "don't have an account",
+            "dont have an account",
+            "already have an account",
+            "already registered",
+            "new to ",
+            "back to sign in",
+            "back to login",
+        )
+        val loginPhrases = listOf(
+            "forgot password",
+            "forgot your password",
+            "trouble signing in",
+            "stay signed in",
+            "keep me signed in",
+            "remember me",
+            "sign in",
+            "log in",
+        )
+        val signupActionPhrases = listOf(
+            "create account",
+            "create an account",
+            "create your account",
+            "sign up",
+            "register",
+            "join now",
+            "change password",
+            "choose a password",
+            "set a password",
+        )
+
+        var sawSignup = false
+        var sawLogin = false
+        for (node in allNodes) {
+            val label = (node.text?.toString() ?: node.contentDescription?.toString())
+                ?.trim()
+                ?.lowercase()
+                ?: continue
+            if (label.isEmpty() || label.length > 48) continue
+            if (accountSwitchLinks.any { label.contains(it) }) continue
+
+            if (!sawLogin && loginPhrases.any { label.contains(it) }) {
+                sawLogin = true
+            }
+            if (!sawSignup && signupActionPhrases.any { label.contains(it) }) {
+                sawSignup = true
+            }
+            if (sawSignup && sawLogin) break
+        }
+
+        return (if (sawSignup) 3 else 0) to (if (sawLogin) 3 else 0)
+    }
+
+    companion object {
+        private val signupPathKeywords = listOf(
+            "signup",
+            "sign-up",
+            "sign_up",
+            "register",
+            "registration",
+            "create-account",
+            "create_account",
+            "new-account",
+        )
+        private val loginPathKeywords = listOf(
+            "login",
+            "log-in",
+            "log_in",
+            "signin",
+            "sign-in",
+            "sign_in",
+        )
     }
 
     /**

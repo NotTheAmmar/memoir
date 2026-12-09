@@ -140,8 +140,8 @@ class AutofillService {
     String? phone,
     String? password,
   }) async {
-    return (await _channel.invokeMethod<bool>(
-            'resultWithDataset', <String, dynamic>{
+    return (await _channel
+            .invokeMethod<bool>('resultWithDataset', <String, dynamic>{
           'label': label,
           'username': username,
           'email': email,
@@ -185,11 +185,32 @@ class AutofillService {
   }
 }
 
+/// Classification of an autofillable form as detected on Android.
+enum AutofillFormKind {
+  signup,
+  login,
+  unknown;
+
+  static AutofillFormKind fromString(String? value) {
+    switch (value) {
+      case 'signup':
+        return AutofillFormKind.signup;
+      case 'login':
+        return AutofillFormKind.login;
+      default:
+        return AutofillFormKind.unknown;
+    }
+  }
+}
+
 class AutofillMetadata {
   AutofillMetadata({
     required this.packageNames,
     required this.webDomains,
     required this.saveInfo,
+    this.focusedField,
+    this.isPasswordFieldFocused = false,
+    this.formKind = AutofillFormKind.unknown,
   });
   factory AutofillMetadata.fromJson(Map<dynamic, dynamic> json) {
     final saveInfoJson = json['saveInfo'] as Map<dynamic, dynamic>?;
@@ -204,12 +225,19 @@ class AutofillMetadata {
           {},
       saveInfo:
           saveInfoJson != null ? SaveInfoMetadata.fromJson(saveInfoJson) : null,
+      focusedField: json['focusedField'] as String?,
+      isPasswordFieldFocused:
+          (json['isPasswordFieldFocused'] as bool?) ?? false,
+      formKind: AutofillFormKind.fromString(json['formKind'] as String?),
     );
   }
 
   final Set<String> packageNames;
   final Set<AutofillWebDomain> webDomains;
   final SaveInfoMetadata? saveInfo;
+  final String? focusedField;
+  final bool isPasswordFieldFocused;
+  final AutofillFormKind formKind;
 
   @override
   String toString() => toJson().toString();
@@ -217,7 +245,10 @@ class AutofillMetadata {
   Map<String, Object?> toJson() => {
         'packageNames': packageNames,
         'webDomains': webDomains.map((e) => e.toJson()),
-        'saveInfo': saveInfo
+        'saveInfo': saveInfo,
+        if (focusedField != null) 'focusedField': focusedField,
+        'isPasswordFieldFocused': isPasswordFieldFocused,
+        'formKind': formKind.name,
       };
 }
 

@@ -119,9 +119,24 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
             }
             // method available while we are handling an autofill request.
             "getAutofillMetadata" -> {
-                val metadata = lastIntent?.getStringExtra(
+                val baseMetadata = lastIntent?.getStringExtra(
                     AutofillMetadata.EXTRA_NAME
                 )?.let(AutofillMetadata.Companion::fromJsonString)
+                val structureParcel: AssistStructure? =
+                    activity?.intent?.extras?.getParcelable(AutofillManager.EXTRA_ASSIST_STRUCTURE)
+                        ?: lastIntent?.extras?.getParcelable(
+                            AutofillManager.EXTRA_ASSIST_STRUCTURE
+                        )
+                val metadata = if (baseMetadata != null && structureParcel != null) {
+                    val formContext = AssistStructureParser(structureParcel).detectFormContext()
+                    baseMetadata.copy(
+                        focusedField = formContext.focusedField,
+                        isPasswordFieldFocused = formContext.isPasswordFieldFocused,
+                        formKind = formContext.formKind.name,
+                    )
+                } else {
+                    baseMetadata
+                }
                 logger.debug { "Got metadata: ${hideSensitiveMetadata(metadata)}" }
                 result.success(metadata?.toJson())
             }
@@ -218,7 +233,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
 
     private fun hideSensitiveMetadata(metadata: AutofillMetadata?): String {
         if (metadata == null) return ""
-        return "names: ${metadata.packageNames}, domains: ${metadata.webDomains}, compatMode: ${metadata.saveInfo?.isCompatMode}"
+        return "names: ${metadata.packageNames}, domains: ${metadata.webDomains}, focused: ${metadata.focusedField}, formKind: ${metadata.formKind}, compatMode: ${metadata.saveInfo?.isCompatMode}"
     }
 
     private fun getDrawable(name: String): Int {
@@ -287,6 +302,7 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
         }
 
         val structure = AssistStructureParser(structureParcel)
+        val formContext = structure.detectFormContext()
         var totalToReturn = 0
         val isManualRequest = clientState.getBoolean("isManualRequest", false)
         val focusedId = structure.focusedAutofillId
@@ -464,7 +480,8 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 structure.webDomains,
                 context,
                 "/autofill_select",
-                null
+                null,
+                formContext,
             )
             val intentSender: IntentSender
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -638,7 +655,8 @@ class FlutterAutofillPluginImpl(val context: Context) : MethodCallHandler,
                 structure.webDomains,
                 context,
                 "/autofill_select",
-                null
+                null,
+                formContext,
             )
             val intentSender: IntentSender
             @SuppressLint("UnspecifiedImmutableFlag")
