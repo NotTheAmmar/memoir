@@ -7,7 +7,6 @@ import 'package:memoir/controllers/database.dart';
 import 'package:memoir/extensions.dart';
 import 'package:memoir/models/container.dart' as my;
 import 'package:memoir/services/user_preferences.dart';
-import 'package:memoir/views/sheets/generate_password.dart';
 import 'package:memoir/views/sheets/widgets/sheet.dart';
 import 'package:memoir/views/widgets/favicon_widget.dart';
 
@@ -21,18 +20,7 @@ class PickCredentialSheet extends StatefulWidget {
   /// Optional domain or package name of the requesting app/website
   final String currentSite;
 
-  /// Whether the active autofill focus is a password / new-password input
-  final bool isPasswordFieldFocused;
-
-  /// Detected form intent (`signup`, `login`, or `unknown`)
-  final AutofillFormKind formKind;
-
-  const PickCredentialSheet({
-    super.key,
-    this.currentSite = '',
-    this.isPasswordFieldFocused = false,
-    this.formKind = AutofillFormKind.unknown,
-  });
+  const PickCredentialSheet({super.key, this.currentSite = ''});
 
   @override
   State<PickCredentialSheet> createState() => _PickCredentialSheetState();
@@ -59,9 +47,6 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
 
   /// Whether to also link [widget.currentSite] to the selected container
   bool _linkToCurrentSite = false;
-
-  /// Whether the inline password generator panel is open
-  bool _showGenerator = false;
 
   @override
   void initState() {
@@ -185,32 +170,6 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
               ),
             ),
           ],
-          if (widget.isPasswordFieldFocused &&
-              (widget.formKind != AutofillFormKind.login ||
-                  _showGenerator)) ...[
-            const Gap(8),
-
-            // ── Generate Password Action / Panel ────────────────
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child:
-                  !_showGenerator
-                      ? SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.tonalIcon(
-                          onPressed:
-                              () => setState(() => _showGenerator = true),
-                          icon: const FaIcon(FontAwesomeIcons.dice, size: 15),
-                          label: const Text("Generate & Fill Password"),
-                        ),
-                      )
-                      : GeneratedPasswordCard(
-                        onFill: (dataset) => context.navigator.pop(dataset),
-                      ),
-            ),
-          ],
           const Gap(12),
 
           // ── Container List ─────────────────────────────────
@@ -259,19 +218,6 @@ class _PickCredentialSheetState extends State<PickCredentialSheet> {
                 },
               ),
             ),
-
-          if (widget.isPasswordFieldFocused &&
-              widget.formKind == AutofillFormKind.login &&
-              !_showGenerator) ...[
-            const Gap(8),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => setState(() => _showGenerator = true),
-                icon: const FaIcon(FontAwesomeIcons.dice, size: 13),
-                label: const Text("New account? Generate password"),
-              ),
-            ),
-          ],
         ],
 
         const Gap(8),

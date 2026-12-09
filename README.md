@@ -12,7 +12,7 @@ Latest APK downloads are available on [GitHub Releases](https://github.com/NotTh
 - **Android System Autofill** — Works across Android browsers (including Soul Browser, Chrome, Firefox, Brave, etc.) and native apps via a vendored, customized `flutter_autofill_service` plugin and a dedicated translucent `AutofillActivity`:
   - **Automatic Match & Fill** (`/autofill`) for primary URLs, linked apps/domains, and multi-step sign-in flows (showing only *"Choose another credential"* when unmatched).
   - **Direct Password Generation** (`/autofill_generate`) shown directly in Android's autofill popup on password fields during registration/new-password entry, pre-generating a strong password for one-tap filling before Android prompts to save once on submit.
-  - **Interactive Credential Picker** (`/autofill_select`) with search, one-tap *"Also link to this site/app"*, and a subtle new-account fallback on login screens.
+  - **Interactive Credential Picker** (`/autofill_select`) with search and one-tap *"Also link to this site/app"*.
   - **Save, Update & Immediate Blocklist** (`/autofill_save`, `/autofill_never`) with false-positive non-password suppression, a native Android Save bar **"Never"** action, and one-tap **"Never ask for this site/app"** exclusions managed in Settings.
 - **Multi-Identifier Containers** — Store independent `Username`, `Email`, `Phone`, `Password`, `URL / Website`, and `Notes` fields on every container, with automatic favicon loading from the primary URL.
 - **Linked Apps & Additional Websites** — Link installed Android apps from a cached, lazily-rendered picker (displayed as pills with each app's real launcher icon and name) and optionally attach extra website domains for multi-domain or OAuth/SSO logins.
