@@ -27,7 +27,10 @@ data class FormContext(
     val formKind: AutofillFormKind,
 )
 
-class AssistStructureParser(structure: AssistStructure) {
+class AssistStructureParser(
+    structure: AssistStructure,
+    initialFocusedId: AutofillId? = null,
+) {
 
     val autoFillIds = mutableListOf<AutofillId>()
     val allNodes = mutableListOf<ViewNode>()
@@ -41,7 +44,7 @@ class AssistStructureParser(structure: AssistStructure) {
     val fieldIds =
             mutableMapOf<AutofillInputType, MutableList<MatchedField>>()
 
-    var focusedAutofillId: AutofillId? = null
+    var focusedAutofillId: AutofillId? = initialFocusedId
 
     private val excludedPackageIds: List<String> = listOf("android")
 
@@ -348,18 +351,25 @@ class AssistStructureParser(structure: AssistStructure) {
     }
 
     /**
-     * Maps each detected [AutofillId] to its highest-weighted [AutofillInputType]
+     * Maps each detected [AutofillId] to its highest-weighted ([AutofillInputType], [MatchedField])
      * so overlapping heuristics resolve consistently across fill, save, and UI gating.
      */
-    fun bestFieldTypesByAutofillId(): Map<AutofillId, AutofillInputType> {
-        val bestTypeById = linkedMapOf<AutofillId, AutofillInputType>()
+    fun bestMatchedFields(): Map<AutofillId, Pair<AutofillInputType, MatchedField>> {
+        val bestById = linkedMapOf<AutofillId, Pair<AutofillInputType, MatchedField>>()
         fieldIds.flatMap { entry ->
             entry.value.map { entry.key to it }
         }.sortedByDescending { it.second.heuristic.weight }
-            .forEach { (type, field) ->
-                bestTypeById.putIfAbsent(field.autofillId, type)
+            .forEach { pair ->
+                bestById.putIfAbsent(pair.second.autofillId, pair)
             }
-        return bestTypeById
+        return bestById
+    }
+
+    /**
+     * Maps each detected [AutofillId] to its highest-weighted [AutofillInputType].
+     */
+    fun bestFieldTypesByAutofillId(): Map<AutofillId, AutofillInputType> {
+        return bestMatchedFields().mapValues { it.value.first }
     }
 
     /**
@@ -472,6 +482,8 @@ class AssistStructureParser(structure: AssistStructure) {
     private fun hasExplicitNewPasswordCue(node: ViewNode): Boolean {
         if (node.autofillHints?.any {
                 it.equals("newPassword", ignoreCase = true) ||
+                    it.equals("new-password", ignoreCase = true) ||
+                    it.equals("new_password", ignoreCase = true) ||
                     it.equals("newUsername", ignoreCase = true)
             } == true
         ) {

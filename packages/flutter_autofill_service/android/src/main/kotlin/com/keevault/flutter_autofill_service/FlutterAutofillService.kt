@@ -101,7 +101,12 @@ class FlutterAutofillService : AutofillService() {
         logger.info { "Got fill request $request" }
 
         val context = request.fillContexts.last()
-        val parser = AssistStructureParser(context.structure)
+        val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.focusedId
+        } else {
+            null
+        }
+        val parser = AssistStructureParser(context.structure, focusedId)
 
         val autoFillIds = parser.autoFillIds.distinct()
         var useLabel = unlockLabel
@@ -140,6 +145,7 @@ class FlutterAutofillService : AutofillService() {
         clientState.putBoolean("isCompatMode", compatModeRequested)
         clientState.putBoolean("isManualRequest", manuallyRequested)
         clientState.putBoolean("isFillDialogRequest", fillDialogRequested)
+        parser.focusedAutofillId?.let { clientState.putParcelable("focusedAutofillId", it) }
 
         val fillResponseBuilder: FillResponse.Builder = FillResponse.Builder()
             .setClientState(clientState)
@@ -585,6 +591,7 @@ enum class AutofillInputType(val heuristics: List<AutofillHeuristic>) {
     Password(mutableListOf<AutofillHeuristic>().apply {
         defaults(View.AUTOFILL_HINT_PASSWORD, "password")
         autofillHint(10000, "newPassword", true)
+        autofillHint(10000, "new-password", true)
         autofillHint(10000, "newUsername", true)
         htmlHints(listOf("pass", "password", "current-password", "current_password"))
         htmlAttribute(450, "autocomplete", "current-password")
@@ -671,6 +678,7 @@ enum class AutofillInputType(val heuristics: List<AutofillHeuristic>) {
     }),
     NewPassword(mutableListOf<AutofillHeuristic>().apply {
         defaults("newPassword", "password")
+        autofillHint(900, "new-password")
         autofillHint(10000, "password", true)
         htmlHints(listOf("newpassword", "new-password", "new_password"))
         htmlAttribute(450, "autocomplete", "new-password")
