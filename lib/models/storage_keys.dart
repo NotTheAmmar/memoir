@@ -9,8 +9,14 @@ abstract final class StorageKey {
   /// Fingerprint only Authentication Key
   static const String fingerprintOnly = "fingerprintOnly";
 
-  /// Master Password Key
+  /// Legacy Master Password Key (v3.0.0 migration only)
   static const String masterPassword = "masterPassword";
+
+  /// Random 16-byte Argon2id salt (base64)
+  static const String vaultSalt = "vaultSalt";
+
+  /// HMAC-SHA256 verifier hash of the derived vault key (base64)
+  static const String masterPasswordHash = "masterPasswordHash";
 
   /// AES Key
   static const String aesKey = "AESKey";

@@ -81,9 +81,9 @@ class _SplashScreenState extends State<SplashScreen> {
     });
   }
 
-  /// Navigate to [AuthenticationPage] if master password already exists otherwise to [SetupPage]
+  /// Navigate to [AuthenticationPage] if vault is configured otherwise to [SetupPage]
   void _navigateToNextPage() {
-    if (UserPreferences.masterPassword.isEmpty) {
+    if (!UserPreferences.isVaultConfigured) {
       context.navigator.pushReplacementNamed(Routes.setup);
     } else {
       context.navigator.pushReplacementNamed(Routes.authentication);

@@ -71,7 +71,7 @@ abstract final class UserPreferences extends ChangeNotifier {
     _storage.setBool(StorageKey.fingerprintOnly, value);
   }
 
-  /// Master Password to access the vault
+  /// Legacy Master Password value from v3.0.0 (cleared after migration)
   static String get masterPassword {
     return _storage.getSecureValue(StorageKey.masterPassword);
   }
@@ -79,6 +79,31 @@ abstract final class UserPreferences extends ChangeNotifier {
   static set masterPassword(String value) {
     _storage.setSecureValue(StorageKey.masterPassword, value);
   }
+
+  /// Random 16-byte salt used for Argon2id vault key derivation (base64)
+  ///
+  /// Empty only for unmigrated v3.0.0 vaults.
+  static String get vaultSalt {
+    return _storage.getSecureValue(StorageKey.vaultSalt);
+  }
+
+  static set vaultSalt(String value) {
+    _storage.setSecureValue(StorageKey.vaultSalt, value);
+  }
+
+  /// Verifier hash for validating the Master Password without storing it
+  ///
+  /// Stored in `base64`
+  static String get masterPasswordHash {
+    return _storage.getSecureValue(StorageKey.masterPasswordHash);
+  }
+
+  static set masterPasswordHash(String value) {
+    _storage.setSecureValue(StorageKey.masterPasswordHash, value);
+  }
+
+  /// Whether a vault Master Password / key has been configured on this device
+  static bool get isVaultConfigured => aesKey.isNotEmpty;
 
   /// AES Key
   ///

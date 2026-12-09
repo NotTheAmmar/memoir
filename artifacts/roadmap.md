@@ -27,9 +27,11 @@
 4. **Transitional Backup & Restore (`.bin`):**
    - **New default (RSA-free):** Encrypt `.bin` backups with **Argon2id (random 16-byte salt) + AES-256-GCM** using a user-entered passphrase / Master Password (`format_version: 2`), eliminating QR/key copy-paste for personal backups.
    - **Legacy compatibility:** Continue supporting **legacy RSA + AES-CBC `.bin` import/export** during `v3.5.0` as a transitional bridge; drop RSA backup support in `v4.0.0`.
-5. **Autofill "Generate Password" Flow:**
+5. **Autofill UX & Bug Fixes:**
    - Keep `url` and `linked_sites` on containers for cross-platform desktop support later.
    - Allow generating a random password directly inside the Android autofill flow (`/autofill_select` / `PickCredentialSheet` and/or inline signup dataset) so users don't have to leave an app/browser to create a container first; let `SaveCredentialSheet` capture the full credential + URL/package on submit.
+   - Fix false-positive save prompts on non-password inputs (e.g., Duolingo typing exercises triggering `SaveInfo` without a real password field).
+   - Add a **"Never ask for this app/site"** autofill blocklist action on `SaveCredentialSheet` plus a management UI in `AutofillSettings` to view and revert excluded sites/apps.
 6. **Complete UI / Design Overhaul:**
    - Redesign theme (`lib/app/theme.dart`), Vault screen, category filtering, Container detail/edit/new sheets, Autofill sheets, Authentication/Setup screens, and Settings pages with a cohesive modern visual language.
 

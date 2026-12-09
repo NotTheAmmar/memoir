@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gap/gap.dart';
+import 'package:memoir/controllers/encryptor.dart';
 import 'package:memoir/models/assets.dart';
 import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/extensions.dart';
 
 /// Page to have the user access the vault by master password
@@ -29,6 +29,9 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
 
   /// Whether the master password is visible or not
   bool _visibility = false;
+
+  /// Whether Argon2id verification is currently running
+  bool _verifying = false;
 
   @override
   void initState() {
@@ -61,11 +64,17 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
     });
   }
 
-  /// Opens vault i.e. navigates to [HomePage] if the master password is valid
-  void _openVault() {
-    if (UserPreferences.masterPassword == _masterPassword.trim()) {
-      setState(() => _hasError = false);
+  /// Opens vault i.e. navigates to [VaultPage] if the master password is valid
+  Future<void> _openVault() async {
+    if (_verifying) return;
+    setState(() => _verifying = true);
 
+    final bool valid = await Encryptor.verifyMasterPassword(_masterPassword);
+    if (!mounted) return;
+
+    setState(() => _verifying = false);
+    if (valid) {
+      setState(() => _hasError = false);
       context.navigator.pushReplacementNamed(Routes.vault);
     } else {
       setState(() {
@@ -121,11 +130,12 @@ class _AuthenticationPageState extends State<AuthenticationPage> {
                 obscureText: !_visibility,
                 obscuringCharacter: '*',
                 onChanged: _onMasterPasswordChanged,
+                onSubmitted: (_) => _openVault(),
               ),
               const Gap(20),
               FilledButton(
-                onPressed: _openVault,
-                child: const Text("Open Vault"),
+                onPressed: _verifying ? null : _openVault,
+                child: Text(_verifying ? "Verifying..." : "Open Vault"),
               ),
             ],
           ),

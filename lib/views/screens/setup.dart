@@ -4,7 +4,6 @@ import 'package:gap/gap.dart';
 import 'package:memoir/models/assets.dart';
 import 'package:memoir/controllers/encryptor.dart';
 import 'package:memoir/models/routes.dart';
-import 'package:memoir/services/user_preferences.dart';
 import 'package:memoir/extensions.dart';
 
 /// Page to set master password for the vault
@@ -75,11 +74,9 @@ class _SetupPageState extends State<SetupPage> {
 
   /// Sets the master password and navigates to [PasswordSetupPage]
   void _createMasterPassword() {
-    UserPreferences.masterPassword = _masterPassword.trim();
-
     setState(() => _loading = true);
 
-    Encryptor.initializeKeys().then((_) {
+    Encryptor.initializeKeys(_masterPassword.trim()).then((_) {
       if (!mounted) return;
       context.messenger.showSnackBar(const SnackBar(
         duration: Duration(seconds: 2),
@@ -168,7 +165,7 @@ class _SetupPageState extends State<SetupPage> {
             const Gap(20),
             Center(
               child: FilledButton.icon(
-                onPressed: canCreate ? _createMasterPassword : null,
+                onPressed: canCreate && !_loading ? _createMasterPassword : null,
                 icon: _loading
                     ? SizedBox(
                         width: 20,

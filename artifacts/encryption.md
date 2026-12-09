@@ -13,25 +13,32 @@ Source of truth:
 
 ## 1. Key Initialization & Storage
 
-When the user sets their Master Password on `SetupPage`, `Encryptor.initializeKeys()` runs once:
+When the user sets their Master Password on `SetupPage`, `Encryptor.initializeKeys(masterPassword)` runs once:
 
-1. **AES Vault Key (`_deriveKey`):**
-   -Skipped if `UserPreferences.aesKey` is already non-empty.
-   - Derives a 32-byte (256-bit) key from `UserPreferences.masterPassword` using **Argon2id**:
+1. **Random Vault Salt & AES Vault Key:**
+   - Skipped if `UserPreferences.aesKey` is already non-empty.
+   - Generates a random 16-byte `vaultSalt` stored as base64 in `UserPreferences.vaultSalt`.
+   - Derives a 32-byte (256-bit) key from the trimmed Master Password and `vaultSalt` using **Argon2id**:
      - `parallelism`: `4`
      - `memory`: `32 * 1024` (32 MiB)
      - `iterations`: `3`
      - `hashLength`: `32`
-     - `nonce`: `[]`
+     - `nonce`: `vaultSalt` (16 random bytes)
    - Stored as base64 in `UserPreferences.aesKey`.
-2. **RSA Key Pair (`_generateKeyPair`):**
+2. **Master Password Verifier (`masterPasswordHash`):**
+   - Plaintext `masterPassword` is **never** stored.
+   - Computes an HMAC-SHA256 verifier tag over a fixed domain-separation context using the derived key and stores it as base64 in `UserPreferences.masterPasswordHash`.
+   - `AuthenticationPage` validates user input via `Encryptor.verifyMasterPassword(...)` (re-deriving the key with `vaultSalt` and comparing verifier tags in constant time).
+3. **RSA Key Pair (`_generateKeyPair`):**
    - Skipped if `UserPreferences.privateKey` is already non-empty.
    - Generates a random RSA key pair via `rsa_encrypt` (`RsaKeyHelper.computeRSAKeyPair`).
-   - Encodes both keys as PKCS#1 PEM, UTF-8 encodes them, and stores them as base64 in `UserPreferences.publicKey` and `UserPreferences.privateKey`.
+   - Encodes both keys as PKCS#1 PEM, UTF-8 encodes them, and stores them as base64 in `UserPreferences.publicKey` and `UserPreferences.privateKey` (retained during `v3.5.0` for legacy backup compatibility; scheduled for removal in `v4.0.0`).
+4. **Legacy `v3.0.0` Upgrade (`SQLite.migrateLegacyEncryptionIfNeeded`):**
+   - On startup (`main` and `autofillEntryPoint`), any unmigrated `v3.0.0` vault (`masterPasswordHash` empty or legacy `masterPassword` still present) generates a new 16-byte `vaultSalt`, derives a fresh key, re-encrypts all SQLite rows from legacy `AES-CBC` to `v2:` `AES-256-GCM` inside a single SQLite transaction, stores the verifier hash, and clears plaintext `masterPassword`.
 
 ### Encrypted Preferences (`LocalStorage`)
 - Non-sensitive settings (`themeMode`, `appLock`, password generator options, etc.) use standard `SharedPreferences`.
-- Sensitive values (`masterPassword`, `aesKey`, `publicKey`, `privateKey`) use `EncryptedSharedPreferences`.
+- Sensitive values (`aesKey`, `vaultSalt`, `masterPasswordHash`, `publicKey`, `privateKey`) use `EncryptedSharedPreferences`.
 - `LocalStorage.initialize()` reads `SHARED_PREFERENCES_ENCRYPTION_KEY` from `.env` and normalizes it to 16 characters (truncating if longer, right-padding with `_` if shorter) for `EncryptedSharedPreferences`'s `AESEncryptor`.
 
 ---
@@ -42,11 +49,11 @@ When the user sets their Master Password on `SetupPage`, `Encryptor.initializeKe
 - **Encrypted:** `username`, `email`, `phone`, `notes` (each when non-empty), and `password`.
 - **Plaintext:** `id`, `name`, `url`, `favicon_url`, `linked_sites` (kept in plaintext so `SQLite.findMatchingContainers` can match domains/package names without decrypting unrelated rows).
 
-### Per-Field AES-CBC Format (`Encryptor.encryptPassword` / `decryptPassword`)
-- **Algorithm:** AES-256-CBC using `UserPreferences.aesKey`.
-- **IV:** A fresh 16-byte `IV.fromSecureRandom(16)` is generated on every encryption call.
-- **Stored format:** `base64(ivBytes + encryptedBytes)`.
-- **Decryption:** Base64-decodes the string, splits the first 16 bytes as the IV and the remaining bytes as ciphertext, and decrypts with AES-CBC.
+### Per-Field AES-256-GCM Format (`Encryptor.encryptPassword` / `decryptPassword`)
+- **Algorithm:** Authenticated **AES-256-GCM** (`cryptography` / `cryptography_flutter`) using `UserPreferences.aesKey`.
+- **Nonce & Tag:** A fresh 12-byte random nonce and 16-byte MAC tag are generated on every write.
+- **Stored format:** `'v2:' + base64(nonce[12] + ciphertext + mac[16])`.
+- **Decryption:** `v2:` values are authenticated and decrypted via `AesGcm.with256bits()`; any tampering throws `SecretBoxAuthenticationError`. Unprefixed legacy `v3.0.0` values fall back to `AES-256-CBC` (`base64(iv[16] + ciphertext)`) until migrated.
 
 ---
 

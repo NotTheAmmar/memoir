@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:memoir/models/container.dart';
 import 'package:memoir/controllers/encryptor.dart';
+import 'package:memoir/models/container.dart';
+import 'package:memoir/services/user_preferences.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -180,7 +182,9 @@ abstract final class SQLite {
   }
 
   /// Decrypts a SQLite row into a [Container]
-  static Container _rowToContainer(Map<String, dynamic> container) {
+  static Future<Container> _rowToContainer(
+    Map<String, dynamic> container,
+  ) async {
     final String encUser = (container['username'] as String?) ?? '';
     final String encEmail = (container['email'] as String?) ?? '';
     final String encPhone = (container['phone'] as String?) ?? '';
@@ -188,15 +192,158 @@ abstract final class SQLite {
     return Container(
       id: container['id'] as int,
       name: container['name'] as String,
-      username: encUser.isNotEmpty ? Encryptor.decryptPassword(encUser) : '',
-      email: encEmail.isNotEmpty ? Encryptor.decryptPassword(encEmail) : '',
-      phone: encPhone.isNotEmpty ? Encryptor.decryptPassword(encPhone) : '',
-      password: Encryptor.decryptPassword(container['password'] as String),
+      username:
+          encUser.isNotEmpty ? await Encryptor.decryptPassword(encUser) : '',
+      email:
+          encEmail.isNotEmpty ? await Encryptor.decryptPassword(encEmail) : '',
+      phone:
+          encPhone.isNotEmpty ? await Encryptor.decryptPassword(encPhone) : '',
+      password: await Encryptor.decryptPassword(container['password'] as String),
       url: (container['url'] as String?) ?? '',
-      notes: encNotes.isNotEmpty ? Encryptor.decryptPassword(encNotes) : '',
+      notes: encNotes.isNotEmpty
+          ? await Encryptor.decryptPassword(encNotes)
+          : '',
       faviconUrl: (container['favicon_url'] as String?) ?? '',
       linkedSites: _parseLinkedSites(container['linked_sites']),
     );
+  }
+
+  /// Re-encrypts the sensitive fields of a single DB row from [fromKey] to [toKey]
+  /// using AES-256-GCM (`v2:`).
+  ///
+  /// Returns `null` if [fromKey] == [toKey] and all fields already use `v2:`.
+  static Future<Map<String, String>?> reencryptRowFields(
+    Map<String, dynamic> row, {
+    required String fromKey,
+    required String toKey,
+  }) async {
+    const List<String> encryptedColumns = [
+      'username',
+      'email',
+      'phone',
+      'password',
+      'notes',
+    ];
+    final bool sameKey = fromKey == toKey;
+    final bool hasLegacyField = encryptedColumns.any((col) {
+      final String val = (row[col] as String?) ?? '';
+      return Encryptor.isLegacyCiphertext(val);
+    });
+    if (sameKey && !hasLegacyField) return null;
+
+    final Map<String, String> updated = {};
+    for (final String col in encryptedColumns) {
+      final String raw = (row[col] as String?) ?? '';
+      if (raw.isEmpty) {
+        updated[col] = '';
+        continue;
+      }
+      final String plain = await Encryptor.decryptPassword(
+        raw,
+        keyBase64: fromKey,
+      );
+      updated[col] = await Encryptor.encryptPassword(
+        plain,
+        keyBase64: toKey,
+      );
+    }
+    return updated;
+  }
+
+  /// Upgrades a legacy v3.0.0 vault to v3.5+ crypto atomically on startup:
+  /// - Re-encrypts legacy AES-CBC rows to AES-256-GCM (`v2:`)
+  /// - Generates a random 16-byte `vaultSalt` and `masterPasswordHash` verifier
+  /// - Clears the legacy plaintext `masterPassword` from storage
+  static Future<void> migrateLegacyEncryptionIfNeeded() async {
+    final String currentKey = UserPreferences.aesKey;
+    if (currentKey.isEmpty) return;
+
+    final String legacyPassword = UserPreferences.masterPassword;
+    final bool needsKeyMigration =
+        UserPreferences.masterPasswordHash.isEmpty || legacyPassword.isNotEmpty;
+
+    if (!needsKeyMigration) {
+      await _reencryptAnyRemainingLegacyRows(currentKey);
+      return;
+    }
+
+    String targetKey = currentKey;
+    String? newSaltBase64;
+    late final String newVerifierHash;
+
+    if (legacyPassword.isNotEmpty) {
+      final Uint8List saltBytes = Encryptor.generateRandomBytes(16);
+      final Uint8List derivedBytes = await Encryptor.deriveKeyBytes(
+        legacyPassword.trim(),
+        saltBytes,
+      );
+      newSaltBase64 = base64Encode(saltBytes);
+      targetKey = base64Encode(derivedBytes);
+      newVerifierHash = await Encryptor.computeVerifierHash(derivedBytes);
+    } else {
+      newVerifierHash = await Encryptor.computeVerifierHash(
+        base64Decode(currentKey),
+      );
+    }
+
+    await _database.transaction((txn) async {
+      final List<Map<String, dynamic>> rows = await txn.rawQuery(
+        'SELECT id, username, email, phone, password, notes FROM $_tableName',
+      );
+      for (final Map<String, dynamic> row in rows) {
+        final Map<String, String>? updated = await reencryptRowFields(
+          row,
+          fromKey: currentKey,
+          toKey: targetKey,
+        );
+        if (updated == null) continue;
+        await txn.rawUpdate(
+          'UPDATE $_tableName SET username = ?, email = ?, phone = ?, password = ?, notes = ? WHERE id = ?',
+          [
+            updated['username'],
+            updated['email'],
+            updated['phone'],
+            updated['password'],
+            updated['notes'],
+            row['id'],
+          ],
+        );
+      }
+    });
+
+    if (newSaltBase64 != null) {
+      UserPreferences.vaultSalt = newSaltBase64;
+      UserPreferences.aesKey = targetKey;
+    }
+    UserPreferences.masterPasswordHash = newVerifierHash;
+    UserPreferences.masterPassword = '';
+  }
+
+  static Future<void> _reencryptAnyRemainingLegacyRows(String keyBase64) async {
+    await _database.transaction((txn) async {
+      final List<Map<String, dynamic>> rows = await txn.rawQuery(
+        'SELECT id, username, email, phone, password, notes FROM $_tableName',
+      );
+      for (final Map<String, dynamic> row in rows) {
+        final Map<String, String>? updated = await reencryptRowFields(
+          row,
+          fromKey: keyBase64,
+          toKey: keyBase64,
+        );
+        if (updated == null) continue;
+        await txn.rawUpdate(
+          'UPDATE $_tableName SET username = ?, email = ?, phone = ?, password = ?, notes = ? WHERE id = ?',
+          [
+            updated['username'],
+            updated['email'],
+            updated['phone'],
+            updated['password'],
+            updated['notes'],
+            row['id'],
+          ],
+        );
+      }
+    });
   }
 
   /// Adds a [Container] to the database
@@ -217,23 +364,33 @@ abstract final class SQLite {
     String faviconUrl = '',
     List<String> linkedSites = const [],
   }) async {
+    final String encUsername =
+        username.isNotEmpty ? await Encryptor.encryptPassword(username) : '';
+    final String encEmail =
+        email.isNotEmpty ? await Encryptor.encryptPassword(email) : '';
+    final String encPhone =
+        phone.isNotEmpty ? await Encryptor.encryptPassword(phone) : '';
+    final String encPassword = await Encryptor.encryptPassword(password);
+    final String encNotes =
+        notes.isNotEmpty ? await Encryptor.encryptPassword(notes) : '';
+
     final int lastRowID = await _database.rawInsert(
       "INSERT INTO $_tableName(name, username, email, phone, password, url, notes, favicon_url, linked_sites) VALUES(?,?,?,?,?,?,?,?,?)",
       [
         name,
-        username.isNotEmpty ? Encryptor.encryptPassword(username) : '',
-        email.isNotEmpty ? Encryptor.encryptPassword(email) : '',
-        phone.isNotEmpty ? Encryptor.encryptPassword(phone) : '',
-        Encryptor.encryptPassword(password),
+        encUsername,
+        encEmail,
+        encPhone,
+        encPassword,
         url,
-        notes.isNotEmpty ? Encryptor.encryptPassword(notes) : '',
+        encNotes,
         faviconUrl,
         jsonEncode(_normalizeLinkedSites(linkedSites)),
       ],
     );
 
     if (lastRowID == 0) {
-      addContainer(
+      await addContainer(
         name,
         password,
         username: username,
@@ -317,7 +474,7 @@ abstract final class SQLite {
       "SELECT * FROM $_tableName ORDER BY name$limitClause",
     );
 
-    return containers.map(_rowToContainer).toList();
+    return Future.wait(containers.map(_rowToContainer));
   }
 
   /// Returns containers whose `url` or `linked_sites` match any entry in [queries].
@@ -357,10 +514,12 @@ abstract final class SQLite {
       allIds.toList(),
     );
 
+    final List<Container> decrypted = await Future.wait(
+      matchedRows.map(_rowToContainer),
+    );
     final List<Container> direct = [];
     final List<Container> linked = [];
-    for (final Map<String, dynamic> row in matchedRows) {
-      final Container container = _rowToContainer(row);
+    for (final Container container in decrypted) {
       if (directIds.contains(container.id)) {
         direct.add(container);
       } else {
@@ -413,19 +572,27 @@ abstract final class SQLite {
     String email = '',
     String phone = '',
   }) async {
+    final String encPassword = await Encryptor.encryptPassword(password);
+    final String encUsername =
+        username.isNotEmpty ? await Encryptor.encryptPassword(username) : '';
+    final String encEmail =
+        email.isNotEmpty ? await Encryptor.encryptPassword(email) : '';
+    final String encPhone =
+        phone.isNotEmpty ? await Encryptor.encryptPassword(phone) : '';
+
     final int changes = await _database.rawUpdate(
       "UPDATE $_tableName SET password = ?, username = ?, email = ?, phone = ? WHERE name = ?",
       [
-        Encryptor.encryptPassword(password),
-        username.isNotEmpty ? Encryptor.encryptPassword(username) : '',
-        email.isNotEmpty ? Encryptor.encryptPassword(email) : '',
-        phone.isNotEmpty ? Encryptor.encryptPassword(phone) : '',
+        encPassword,
+        encUsername,
+        encEmail,
+        encPhone,
         name,
       ],
     );
 
     if (changes == 0) {
-      overridePassword(
+      await overridePassword(
         name,
         password,
         username: username,
@@ -451,32 +618,39 @@ abstract final class SQLite {
   ///
   /// Make sure the new `name` is Unique
   ///
-  /// Encrypts [password], [username], and [notes]
+  /// Encrypts [password], [username], [email], [phone], and [notes]
   static Future<void> updateContainer(Container container) async {
+    final String encUsername = container.username.isNotEmpty
+        ? await Encryptor.encryptPassword(container.username)
+        : '';
+    final String encEmail = container.email.isNotEmpty
+        ? await Encryptor.encryptPassword(container.email)
+        : '';
+    final String encPhone = container.phone.isNotEmpty
+        ? await Encryptor.encryptPassword(container.phone)
+        : '';
+    final String encPassword =
+        await Encryptor.encryptPassword(container.password);
+    final String encNotes = container.notes.isNotEmpty
+        ? await Encryptor.encryptPassword(container.notes)
+        : '';
+
     final int changes = await _database.rawUpdate(
       "UPDATE $_tableName SET name = ?, username = ?, email = ?, phone = ?, password = ?, url = ?, notes = ?, favicon_url = ?, linked_sites = ? WHERE id = ?",
       [
         container.name,
-        container.username.isNotEmpty
-            ? Encryptor.encryptPassword(container.username)
-            : '',
-        container.email.isNotEmpty
-            ? Encryptor.encryptPassword(container.email)
-            : '',
-        container.phone.isNotEmpty
-            ? Encryptor.encryptPassword(container.phone)
-            : '',
-        Encryptor.encryptPassword(container.password),
+        encUsername,
+        encEmail,
+        encPhone,
+        encPassword,
         container.url,
-        container.notes.isNotEmpty
-            ? Encryptor.encryptPassword(container.notes)
-            : '',
+        encNotes,
         container.faviconUrl,
         jsonEncode(_normalizeLinkedSites(container.linkedSites)),
         container.id,
       ],
     );
 
-    if (changes == 0) updateContainer(container);
+    if (changes == 0) await updateContainer(container);
   }
 }

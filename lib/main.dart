@@ -32,7 +32,8 @@ void main() {
     SQLite.initDatabase(),
     UserPreferences.initializeStorage(),
     LocalAuthenticator.initialize(),
-  ]).then((_) {
+  ]).then((_) async {
+    await SQLite.migrateLegacyEncryptionIfNeeded();
     SecureAppSwitcher.on();
     AutofillHandler.initialize();
     runApp(const App());
@@ -95,6 +96,7 @@ Future<void> autofillEntryPoint() async {
       SQLite.initDatabase(),
       UserPreferences.initializeStorage(),
     ]);
+    await SQLite.migrateLegacyEncryptionIfNeeded();
 
     runApp(AutofillCoordinatorApp(stateNotifier: stateNotifier));
 
